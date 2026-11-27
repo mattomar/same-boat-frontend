@@ -477,9 +477,7 @@ const Profile = () => {
         <Box mt={4}>
           {isOwnProfile && (
             <>
-              <Typography variant="h6" color="white" mb={3} textAlign="center">
-                Create Post
-              </Typography>
+
 
               <CreatePostForm categories={categoryList} userId={userId} />
             </>

@@ -73,6 +73,38 @@ const PostCard = ({ post, showAllComments }) => {
   const comments = useSelector(
     (state) => state.comments.commentsByPost[post.id],
   );
+  const getYouTubeEmbedUrl = (url) => {
+    if (!url) return null;
+
+    try {
+      const parsedUrl = new URL(url);
+      let videoId = null;
+
+      if (parsedUrl.hostname.includes("youtu.be")) {
+        videoId = parsedUrl.pathname.slice(1).split("/")[0];
+      } else if (
+        parsedUrl.hostname.includes("youtube.com") ||
+        parsedUrl.hostname.includes("youtube-nocookie.com")
+      ) {
+        if (parsedUrl.pathname === "/watch") {
+          videoId = parsedUrl.searchParams.get("v");
+        } else if (
+          parsedUrl.pathname.startsWith("/embed/") ||
+          parsedUrl.pathname.startsWith("/shorts/")
+        ) {
+          videoId = parsedUrl.pathname.split("/")[2];
+        }
+      }
+
+      if (!videoId || !/^[a-zA-Z0-9_-]{11}$/.test(videoId)) {
+        return null;
+      }
+
+      return `https://www.youtube.com/embed/${videoId}`;
+    } catch {
+      return null;
+    }
+  };
 
   useEffect(() => {
     if (!userProfile) {
@@ -351,15 +383,71 @@ const PostCard = ({ post, showAllComments }) => {
           <Box
             component="img"
             src={post.photoUrl}
-            alt="Post media"
+            alt="Post image"
             sx={{
               display: "block",
               width: "100%",
               maxHeight: 360,
-              objectFit: "cover",
+              objectFit: "contain",
               borderRadius: "12px",
             }}
           />
+        </Box>
+      )}
+
+      {/* Post GIF */}
+      {post.gifUrl && (
+        <Box sx={{ mb: 3 }}>
+          <Box
+            component="img"
+            src={post.gifUrl}
+            alt="Post GIF"
+            sx={{
+              display: "block",
+              width: "100%",
+              maxHeight: 360,
+              objectFit: "contain",
+              borderRadius: "12px",
+            }}
+          />
+        </Box>
+      )}
+
+      {/* YouTube Video */}
+      {post.youtubeUrl && (
+        <Box sx={{ mb: 3 }}>
+          {getYouTubeEmbedUrl(post.youtubeUrl) ? (
+            <Box
+              sx={{
+                position: "relative",
+                width: "100%",
+                paddingTop: "56.25%",
+                borderRadius: "12px",
+                overflow: "hidden",
+                backgroundColor: "#000",
+              }}
+            >
+              <Box
+                component="iframe"
+                src={getYouTubeEmbedUrl(post.youtubeUrl)}
+                title="YouTube video"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                allowFullScreen
+                sx={{
+                  position: "absolute",
+                  top: 0,
+                  left: 0,
+                  width: "100%",
+                  height: "100%",
+                  border: 0,
+                }}
+              />
+            </Box>
+          ) : (
+            <Typography variant="body2" color="error">
+              Invalid YouTube URL
+            </Typography>
+          )}
         </Box>
       )}
 

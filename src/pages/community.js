@@ -3,8 +3,10 @@ import { useDispatch, useSelector } from "react-redux";
 import { fetchCategories } from "../store/categorySlice";
 import { fetchPostsByCategory } from "../store/postSlice";
 import { Box, Button, Typography, Grid, CircularProgress } from "@mui/material";
+
 import PostCard from "../components/postCard";
 import Header from "../components/header";
+import CreatePostForm from "../components/CreatePostForm";
 
 const CategoryTabs = () => {
   const dispatch = useDispatch();
@@ -12,6 +14,7 @@ const CategoryTabs = () => {
   const { items: categories, status: categoryStatus } = useSelector(
     (state) => state.category,
   );
+
   const { posts, loading, error } = useSelector((state) => state.posts);
 
   const [selectedCategory, setSelectedCategory] = useState("");
@@ -51,17 +54,39 @@ const CategoryTabs = () => {
           <CircularProgress sx={{ color: "#00e5ff" }} />
         </Box>
       ) : (
-        <Box sx={{ width: "100%", color: "white", px: 2 }}>
-          {/* Category tabs */}
+        <Box
+          sx={{
+            width: "100%",
+            maxWidth: "1200px",
+            mx: "auto",
+            px: { xs: 2, sm: 3 },
+            pt: 3,
+            pb: 5,
+            color: "white",
+          }}
+        >
+          {/* Create Post */}
+          <Box
+            sx={{
+              maxWidth: "760px",
+              mx: "auto",
+              mb: 3,
+            }}
+          >
+            <CreatePostForm categories={categories} userId={null} />
+          </Box>
+
+          {/* Category Navigation */}
           <Box
             sx={{
               display: "flex",
               justifyContent: "center",
               alignItems: "center",
+              gap: 1,
+              mb: 3,
+              pb: 2,
               flexWrap: "wrap",
-              gap: 1.5,
-              mb: 4,
-              mt: 3,
+              borderBottom: "1px solid rgba(255,255,255,0.1)",
             }}
           >
             {categories.map((category) => {
@@ -70,25 +95,22 @@ const CategoryTabs = () => {
               return (
                 <Button
                   key={category.id}
-                  variant="outlined"
                   onClick={() => setSelectedCategory(category.id)}
+                  variant="text"
                   sx={{
-                    borderRadius: "8px",
+                    flexShrink: 0,
+                    borderRadius: "20px",
                     px: 2,
                     py: 0.8,
                     textTransform: "none",
-                    fontSize: "0.9rem",
-                    fontWeight: selected ? 600 : 400,
-                    color: selected ? "#00e5ff" : "rgba(255,255,255,0.75)",
-                    backgroundColor: "transparent",
-                    borderColor: selected
-                      ? "#00e5ff"
-                      : "rgba(255,255,255,0.22)",
+                    fontSize: "0.85rem",
+                    fontWeight: selected ? 700 : 500,
+                    color: selected ? "#00e5ff" : "rgba(255,255,255,0.65)",
+                    backgroundColor: selected
+                      ? "rgba(0,229,255,0.09)"
+                      : "transparent",
                     "&:hover": {
-                      backgroundColor: "rgba(255,255,255,0.04)",
-                      borderColor: selected
-                        ? "#00e5ff"
-                        : "rgba(255,255,255,0.5)",
+                      backgroundColor: "rgba(0,229,255,0.08)",
                     },
                   }}
                 >
@@ -98,71 +120,73 @@ const CategoryTabs = () => {
             })}
           </Box>
 
-          {/* Posts */}
-          {loading ? (
-            <Box
-              sx={{
-                minHeight: 300,
-                display: "flex",
-                justifyContent: "center",
-                alignItems: "center",
-              }}
-            >
-              <CircularProgress sx={{ color: "#00e5ff" }} />
-            </Box>
-          ) : error ? (
-            <Box
-              sx={{
-                minHeight: 300,
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                textAlign: "center",
-              }}
-            >
-              <Typography sx={{ color: "#ff8a80" }}>Error: {error}</Typography>
-            </Box>
-          ) : selectedCategory !== "" && posts.length > 0 ? (
-            <Grid container spacing={2}>
-              {posts.map((post) => (
-                <Grid item xs={12} sm={6} md={4} key={post.id}>
-                  <PostCard post={post} />
-                </Grid>
-              ))}
-            </Grid>
-          ) : (
-            <Box
-              sx={{
-                minHeight: 350,
-                width: "100%",
-                display: "flex",
-                flexDirection: "column",
-                justifyContent: "center",
-                alignItems: "center",
-                textAlign: "center",
-                gap: 1,
-              }}
-            >
-              <Typography
+          {/* Posts Feed */}
+          <Box sx={{ maxWidth: "760px", mx: "auto" }}>
+            {loading ? (
+              <Box
                 sx={{
-                  color: "rgba(255,255,255,0.9)",
-                  fontSize: "1.1rem",
-                  fontWeight: 500,
+                  minHeight: 250,
+                  display: "flex",
+                  justifyContent: "center",
+                  alignItems: "center",
                 }}
               >
-                No posts yet
-              </Typography>
+                <CircularProgress sx={{ color: "#00e5ff" }} />
+              </Box>
+            ) : error ? (
+              <Box
+                sx={{
+                  minHeight: 250,
+                  display: "flex",
+                  justifyContent: "center",
+                  alignItems: "center",
+                }}
+              >
+                <Typography sx={{ color: "#ff8a80" }}>
+                  Error: {error}
+                </Typography>
+              </Box>
+            ) : posts.length > 0 ? (
+              <Grid container spacing={2}>
+                {posts.map((post) => (
+                  <Grid item xs={12} key={post.id}>
+                    <PostCard post={post} />
+                  </Grid>
+                ))}
+              </Grid>
+            ) : (
+              <Box
+                sx={{
+                  minHeight: 250,
+                  display: "flex",
+                  flexDirection: "column",
+                  justifyContent: "center",
+                  alignItems: "center",
+                  textAlign: "center",
+                  gap: 1,
+                }}
+              >
+                <Typography
+                  sx={{
+                    color: "rgba(255,255,255,0.9)",
+                    fontSize: "1.1rem",
+                    fontWeight: 600,
+                  }}
+                >
+                  No posts yet
+                </Typography>
 
-              <Typography
-                sx={{
-                  color: "rgba(255,255,255,0.5)",
-                  fontSize: "0.9rem",
-                }}
-              >
-                Be the first to start a conversation.
-              </Typography>
-            </Box>
-          )}
+                <Typography
+                  sx={{
+                    color: "rgba(255,255,255,0.5)",
+                    fontSize: "0.9rem",
+                  }}
+                >
+                  Be the first to start a conversation.
+                </Typography>
+              </Box>
+            )}
+          </Box>
         </Box>
       )}
     </>
