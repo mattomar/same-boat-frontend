@@ -28,6 +28,21 @@ export const fetchPostsByCategory = createAsyncThunk(
   },
 );
 
+// Fetch ALL posts
+export const fetchAllPosts = createAsyncThunk(
+  "posts/fetchAll",
+  async (_, { rejectWithValue }) => {
+    try {
+      const response = await axios.get(`${API_URL}/posts/all`, authConfig());
+      return response.data;
+    } catch (err) {
+      return rejectWithValue(
+        err.response?.data?.message || "Failed to fetch all posts",
+      );
+    }
+  },
+);
+
 // Fetch posts by user
 export const fetchPostsByUser = createAsyncThunk(
   "posts/fetchByUser",
@@ -125,6 +140,21 @@ const postSlice = createSlice({
         state.posts = action.payload;
       })
       .addCase(fetchPostsByCategory.rejected, (state, action) => {
+        state.loading = false;
+        state.error = action.payload || action.error.message;
+      })
+
+      // Fetch ALL posts
+      .addCase(fetchAllPosts.pending, (state) => {
+        state.loading = true;
+        state.error = null;
+        state.posts = [];
+      })
+      .addCase(fetchAllPosts.fulfilled, (state, action) => {
+        state.loading = false;
+        state.posts = action.payload;
+      })
+      .addCase(fetchAllPosts.rejected, (state, action) => {
         state.loading = false;
         state.error = action.payload || action.error.message;
       })

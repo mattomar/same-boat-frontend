@@ -1,12 +1,12 @@
 import React, { useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { fetchCategories } from "../store/categorySlice";
-import { fetchPostsByCategory } from "../store/postSlice";
 import { Box, Button, Typography, Grid, CircularProgress } from "@mui/material";
 
 import PostCard from "../components/postCard";
 import Header from "../components/header";
 import CreatePostForm from "../components/CreatePostForm";
+import { fetchAllPosts, fetchPostsByCategory } from "../store/postSlice";
 
 const CategoryTabs = () => {
   const dispatch = useDispatch();
@@ -17,26 +17,21 @@ const CategoryTabs = () => {
 
   const { posts, loading, error } = useSelector((state) => state.posts);
 
-  const [selectedCategory, setSelectedCategory] = useState("");
+const [selectedCategory, setSelectedCategory] = useState("all");  
 
   useEffect(() => {
     dispatch(fetchCategories());
   }, [dispatch]);
 
-  useEffect(() => {
-    if (categories.length > 0 && !selectedCategory) {
-      const defaultCategory =
-        categories.find((cat) => cat.name === "TV/MOVIES") || categories[0];
 
-      setSelectedCategory(defaultCategory.id);
-    }
-  }, [categories, selectedCategory]);
 
-  useEffect(() => {
-    if (selectedCategory) {
-      dispatch(fetchPostsByCategory(selectedCategory));
-    }
-  }, [selectedCategory, dispatch]);
+useEffect(() => {
+  if (selectedCategory === "all") {
+    dispatch(fetchAllPosts());
+  } else if (selectedCategory) {
+    dispatch(fetchPostsByCategory(selectedCategory));
+  }
+}, [selectedCategory, dispatch]);
 
   return (
     <>
@@ -89,6 +84,32 @@ const CategoryTabs = () => {
               borderBottom: "1px solid rgba(255,255,255,0.1)",
             }}
           >
+            <Button
+              onClick={() => setSelectedCategory("all")}
+              variant="text"
+              sx={{
+                borderRadius: "20px",
+                px: 2,
+                py: 0.8,
+                textTransform: "none",
+                fontSize: "0.85rem",
+                fontWeight: selectedCategory === "all" ? 700 : 500,
+                color:
+                  selectedCategory === "all"
+                    ? "#00e5ff"
+                    : "rgba(255,255,255,0.65)",
+                backgroundColor:
+                  selectedCategory === "all"
+                    ? "rgba(0,229,255,0.09)"
+                    : "transparent",
+                "&:hover": {
+                  backgroundColor: "rgba(0,229,255,0.08)",
+                },
+              }}
+            >
+              All
+            </Button>
+
             {categories.map((category) => {
               const selected = selectedCategory === category.id;
 
