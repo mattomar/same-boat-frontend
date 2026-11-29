@@ -1,7 +1,5 @@
 import HomePage from "../pages/home";
-import WaitingRoom from "../pages/waitingRoom";
 import Login from "../pages/logIn";
-import ChatRoom from "../pages/chatRoom";
 import Signup from "../pages/signUp";
 import Profile from "../pages/profile";
 import CategoryTabs from "../pages/community";
@@ -14,6 +12,7 @@ import BlockedUsers from "../pages/blockedUsers";
 import Settings from "../pages/seetings";
 import AdminDashboard from "../pages/adminDashboard";
 import BannedAppeal from "../pages/BannedAppeal";
+import MatchPage from "../pages/MatchPage";
 
 import React from "react";
 
@@ -23,18 +22,10 @@ const routes = [
     element: <HomePage />,
   },
   {
-    path: "/waiting-room",
+    path: "/match",
     element: (
       <SocketProvider>
-        <WaitingRoom />
-      </SocketProvider>
-    ),
-  },
-  {
-    path: "/chat/:room",
-    element: (
-      <SocketProvider>
-        <ChatRoom />
+        <MatchPage />
       </SocketProvider>
     ),
   },

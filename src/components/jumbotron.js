@@ -20,7 +20,7 @@ const handleClick = async () => {
   setClicked(true);
   setStartTransition(true);
   setTimeout(() => {
-    navigate('/waiting-room');
+    navigate('/match');
   }, 2400);
 };
   return (

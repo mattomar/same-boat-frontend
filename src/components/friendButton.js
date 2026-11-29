@@ -96,21 +96,19 @@ const FriendButton = ({ userId, requestId, initialStatus }) => {
     if (!confirmed) return;
 
     try {
-     
-setLoading(true);
+      setLoading(true);
 
-const result = await removeFriend(userId);
-console.log("REMOVE RESPONSE:", result);
+      const result = await removeFriend(userId);
+      console.log("REMOVE RESPONSE:", result);
 
-dispatch(
-  setFriendStatus({
-    userId,
-    status: "none",
-  }),
-);
+      dispatch(
+        setFriendStatus({
+          userId,
+          status: "none",
+        }),
+      );
 
-console.log("Friend removed from Redux:", userId);
-
+      console.log("Friend removed from Redux:", userId);
     } catch (err) {
       console.error("Failed to remove friend:", err);
     } finally {
