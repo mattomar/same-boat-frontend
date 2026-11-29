@@ -1,37 +1,72 @@
-import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
-import axios from 'axios';
+import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
+import axios from "axios";
 
-const API_URL = 'http://localhost:3079'; // Adjust if needed
+const API_URL = "http://localhost:3079";
 
-// Async thunk to fetch user profile by id
+// FETCH USER PROFILE
 export const fetchUserProfile = createAsyncThunk(
-  'user/fetchUserProfile',
+  "user/fetchUserProfile",
   async (userId, thunkAPI) => {
     try {
       const response = await axios.get(`${API_URL}/profile/${userId}`, {
         headers: {
-          Authorization: `Bearer ${localStorage.getItem('token')}`,
+          Authorization: `Bearer ${localStorage.getItem("token")}`,
         },
       });
 
-      console.log('User Profile Response:', response.data);  // Check if data is received
-
-      // Return the profile data
       return response.data;
     } catch (error) {
-      console.error('Error fetching user profile:', error.response || error);
-      return thunkAPI.rejectWithValue(error.response.data || 'Error fetching profile');
+      console.error("Error fetching user profile:", error.response || error);
+
+      return thunkAPI.rejectWithValue(
+        error.response?.data?.message || "Error fetching profile",
+      );
     }
-  }
+  },
+);
+
+// UPDATE OWN PROFILE
+export const updateUserProfile = createAsyncThunk(
+  "user/updateUserProfile",
+  async ({ username, bio, avatarFile }, thunkAPI) => {
+    try {
+      const formData = new FormData();
+
+      formData.append("username", username);
+      formData.append("bio", bio);
+
+      if (avatarFile) {
+        formData.append("avatar", avatarFile);
+      }
+
+      const response = await axios.put(`${API_URL}/profile/edit`, formData, {
+        headers: {
+          Authorization: `Bearer ${localStorage.getItem("token")}`,
+        },
+      });
+
+      return response.data;
+    } catch (error) {
+      console.error("Error updating profile:", error.response || error);
+
+      return thunkAPI.rejectWithValue(
+        error.response?.data?.message || "Failed to update profile",
+      );
+    }
+  },
 );
 
 const userSlice = createSlice({
-  name: 'user',
+  name: "user",
+
   initialState: {
-    profiles: {},  // Store user profiles by ID
+    profiles: {},
     loading: false,
+    updatingProfile: false,
     error: null,
+    updateProfileError: null,
   },
+
   reducers: {
     clearProfile(state, action) {
       delete state.profiles[action.payload];
@@ -39,30 +74,60 @@ const userSlice = createSlice({
       state.loading = false;
     },
   },
+
   extraReducers: (builder) => {
     builder
+
+      // FETCH PROFILE
       .addCase(fetchUserProfile.pending, (state) => {
         state.loading = true;
         state.error = null;
       })
+
       .addCase(fetchUserProfile.fulfilled, (state, action) => {
         state.loading = false;
-        const { id, profile } = action.payload;
-      
-        // Deep copy the entire payload (not just the profile) to avoid Proxy
-        const plainUserProfile = JSON.parse(JSON.stringify(action.payload));
-      
-        // Store the plain object in the Redux state
-        state.profiles[id] = plainUserProfile;
-      
-        console.log('Profile stored in Redux (plain object):', state.profiles);
+
+        const user = action.payload;
+
+        state.profiles[user.id] = JSON.parse(JSON.stringify(user));
       })
+
       .addCase(fetchUserProfile.rejected, (state, action) => {
         state.loading = false;
         state.error = action.payload;
+      })
+
+      // UPDATE PROFILE
+      .addCase(updateUserProfile.pending, (state) => {
+        state.updatingProfile = true;
+        state.updateProfileError = null;
+      })
+
+      .addCase(updateUserProfile.fulfilled, (state, action) => {
+        state.updatingProfile = false;
+        state.updateProfileError = null;
+
+        const { user, profile } = action.payload;
+
+        if (user?.id) {
+          state.profiles[user.id] = {
+            ...state.profiles[user.id],
+            ...user,
+            profile: {
+              ...state.profiles[user.id]?.profile,
+              ...profile,
+            },
+          };
+        }
+      })
+
+      .addCase(updateUserProfile.rejected, (state, action) => {
+        state.updatingProfile = false;
+        state.updateProfileError = action.payload;
       });
   },
 });
 
 export const { clearProfile } = userSlice.actions;
+
 export default userSlice.reducer;

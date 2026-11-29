@@ -41,6 +41,7 @@ import MessageButton from "../components/messageButton";
 import BlockButton from "../components/blockButton";
 
 import { fetchCategories, checkBlockStatus } from "../utils/api";
+import EditProfileDialog from "../components/profile/EditProfileDialog";
 
 const API_URL = "http://localhost:3079/api";
 
@@ -81,6 +82,7 @@ const Profile = () => {
   const [reportLoading, setReportLoading] = useState(false);
   const [reportError, setReportError] = useState("");
   const [reportSuccess, setReportSuccess] = useState("");
+  const [editProfileOpen, setEditProfileOpen] = useState(false);
 
   // Profile data
   const userProfile = useSelector((state) => state.user.profiles[userId]);
@@ -363,6 +365,25 @@ const Profile = () => {
               bio={userProfile.profile?.bio || "No bio available"}
             />
 
+            {isOwnProfile && (
+              <Button
+                variant="outlined"
+                onClick={() => setEditProfileOpen(true)}
+                sx={{
+                  mt: 2,
+                  color: "white",
+                  borderColor: "rgba(255,255,255,0.4)",
+                  borderRadius: 2,
+                  "&:hover": {
+                    borderColor: "white",
+                    backgroundColor: "rgba(255,255,255,0.08)",
+                  },
+                }}
+              >
+                Edit Profile
+              </Button>
+            )}
+
             {!isOwnProfile && (
               <Box
                 mt={2}
@@ -477,8 +498,6 @@ const Profile = () => {
         <Box mt={4}>
           {isOwnProfile && (
             <>
-
-
               <CreatePostForm categories={categoryList} userId={userId} />
             </>
           )}
@@ -581,6 +600,12 @@ const Profile = () => {
           </Button>
         </DialogActions>
       </Dialog>
+
+      <EditProfileDialog
+        open={editProfileOpen}
+        onClose={() => setEditProfileOpen(false)}
+        userProfile={userProfile}
+      />
     </>
   );
 };
