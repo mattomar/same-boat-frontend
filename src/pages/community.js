@@ -110,35 +110,37 @@ useEffect(() => {
               All
             </Button>
 
-            {categories.map((category) => {
-              const selected = selectedCategory === category.id;
+            {categories
+              .filter((category) => category.name.toLowerCase() !== "all")
+              .map((category) => {
+                const selected = selectedCategory === category.id;
 
-              return (
-                <Button
-                  key={category.id}
-                  onClick={() => setSelectedCategory(category.id)}
-                  variant="text"
-                  sx={{
-                    flexShrink: 0,
-                    borderRadius: "20px",
-                    px: 2,
-                    py: 0.8,
-                    textTransform: "none",
-                    fontSize: "0.85rem",
-                    fontWeight: selected ? 700 : 500,
-                    color: selected ? "#00e5ff" : "rgba(255,255,255,0.65)",
-                    backgroundColor: selected
-                      ? "rgba(0,229,255,0.09)"
-                      : "transparent",
-                    "&:hover": {
-                      backgroundColor: "rgba(0,229,255,0.08)",
-                    },
-                  }}
-                >
-                  {category.name}
-                </Button>
-              );
-            })}
+                return (
+                  <Button
+                    key={category.id}
+                    onClick={() => setSelectedCategory(category.id)}
+                    variant="text"
+                    sx={{
+                      flexShrink: 0,
+                      borderRadius: "20px",
+                      px: 2,
+                      py: 0.8,
+                      textTransform: "none",
+                      fontSize: "0.85rem",
+                      fontWeight: selected ? 700 : 500,
+                      color: selected ? "#00e5ff" : "rgba(255,255,255,0.65)",
+                      backgroundColor: selected
+                        ? "rgba(0,229,255,0.09)"
+                        : "transparent",
+                      "&:hover": {
+                        backgroundColor: "rgba(0,229,255,0.08)",
+                      },
+                    }}
+                  >
+                    {category.name}
+                  </Button>
+                );
+              })}
           </Box>
 
           {/* Posts Feed */}
