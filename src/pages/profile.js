@@ -43,6 +43,7 @@ import BlockButton from "../components/blockButton";
 
 import { fetchCategories, checkBlockStatus } from "../utils/api";
 import EditProfileDialog from "../components/profile/EditProfileDialog";
+import FriendsList from "../components/FriendsList";
 
 const API_URL = "http://localhost:3079/api";
 
@@ -577,7 +578,10 @@ const Profile = () => {
           </Alert>
         )}
 
-        <Divider sx={{ borderColor: "#555", mb: 3 }} />
+        {/* Friends Section */}
+        <FriendsList userId={userProfile.id} />
+
+        <Divider sx={{ borderColor: "#555", mb: 3, mt: 3 }} />
 
         {/* Posts Section */}
         <Box mt={4}>
