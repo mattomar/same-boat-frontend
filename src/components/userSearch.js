@@ -1,44 +1,38 @@
 import React, { useState } from "react";
-import { Box, TextField, List, ListItem, Typography } from "@mui/material";
+import {
+  Box,
+  TextField,
+  List,
+  ListItem,
+  Typography,
+  Avatar,
+} from "@mui/material";
 import { useNavigate } from "react-router-dom";
-import { useDispatch } from "react-redux";
 
 import { searchUsers } from "../utils/api";
-import FriendButton from "./friendButton";
-import { setBulkStatuses } from "../store/friendSlice";
+import MessageButton from "./messageButton";
 
 const UserSearch = () => {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState([]);
   const navigate = useNavigate();
-  const dispatch = useDispatch();
 
-const handleSearch = async (value) => {
-  setQuery(value);
+  const handleSearch = async (value) => {
+    setQuery(value);
 
-  if (!value.trim()) {
-    setResults([]);
-    return;
-  }
+    if (!value.trim()) {
+      setResults([]);
+      return;
+    }
 
-  try {
-    console.log("Searching for:", value);
-
-    const data = await searchUsers(value);
-
-    console.log("SEARCH RESULTS:", data);
-
-    setResults(data);
-
-    const statuses = Object.fromEntries(data.map((u) => [u.id, u.status]));
-
-    dispatch(setBulkStatuses(statuses));
-  } catch (err) {
-    console.error("Search error:", err);
-    console.log("Response:", err.response?.data);
-  }
-};
-console.log("Current results state:", results);
+    try {
+      const data = await searchUsers(value);
+      setResults(data);
+    } catch (err) {
+      console.error("Search error:", err);
+      setResults([]);
+    }
+  };
 
   return (
     <Box sx={{ width: "100%", maxWidth: 500, mx: "auto", mt: 4 }}>
@@ -57,16 +51,35 @@ console.log("Current results state:", results);
               display: "flex",
               justifyContent: "space-between",
               alignItems: "center",
+              gap: 2,
+              py: 1.5,
             }}
           >
-            <Box onClick={() => navigate(`/profile/${user.id}`)}>
-              <Typography fontWeight="bold">{user.username}</Typography>
-              <Typography variant="caption" color="gray">
-                View profile
-              </Typography>
+            <Box
+              onClick={() => navigate(`/profile/${user.id}`)}
+              sx={{
+                display: "flex",
+                alignItems: "center",
+                gap: 1.5,
+                cursor: "pointer",
+                minWidth: 0,
+              }}
+            >
+              <Avatar src={user.avatarUrl || undefined}>
+                {user.username?.charAt(0)?.toUpperCase()}
+              </Avatar>
+
+              <Box>
+                <Typography fontWeight="bold" color="white">
+                  {user.username}
+                </Typography>
+                <Typography variant="caption" color="gray">
+                  View profile
+                </Typography>
+              </Box>
             </Box>
 
-            <FriendButton userId={user.id} />
+            <MessageButton userId={user.id} />
           </ListItem>
         ))}
       </List>

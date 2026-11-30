@@ -9,6 +9,10 @@ import {
   Chip,
   CircularProgress,
   Container,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  IconButton,
   List,
   ListItem,
   ListItemAvatar,
@@ -18,8 +22,14 @@ import {
   Tabs,
   Typography,
 } from "@mui/material";
+
+import AddIcon from "@mui/icons-material/Add";
+import CloseIcon from "@mui/icons-material/Close";
+
 import Header from "../components/header";
+import UserSearch from "../components/userSearch";
 import useDmEvents from "../hooks/useDmEvents";
+
 import {
   acceptMessageRequest,
   declineMessageRequest,
@@ -27,6 +37,7 @@ import {
   getIncomingMessageRequests,
   getOutgoingMessageRequests,
 } from "../utils/api";
+
 import { displayName, formatTimestamp } from "../utils/dmFormat";
 
 const panelSx = {
@@ -40,11 +51,16 @@ const panelSx = {
   color: "white",
 };
 
-const statusColor = { pending: "warning", accepted: "success", declined: "error" };
+const statusColor = {
+  pending: "warning",
+  accepted: "success",
+  declined: "error",
+};
 
 const Messages = () => {
   const navigate = useNavigate();
   const currentUserId = Number(localStorage.getItem("userId"));
+
   const [tab, setTab] = useState(0);
   const [conversations, setConversations] = useState([]);
   const [incoming, setIncoming] = useState([]);
@@ -52,20 +68,19 @@ const Messages = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [busyId, setBusyId] = useState(null);
+  const [newMessageOpen, setNewMessageOpen] = useState(false);
 
   const load = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
+
     try {
       const [c, i, o] = await Promise.all([
         getConversations(),
         getIncomingMessageRequests(),
         getOutgoingMessageRequests(),
       ]);
-      setConversations(c);
-      console.log("CONVERSATIONS:", c); // ADD THIS LINE
-      console.log("LOAD FUNCTION RAN");
-      console.log("CONVERSATIONS:", c);
 
+      setConversations(c);
       setIncoming(i);
       setOutgoing(o);
       setError("");
@@ -74,8 +89,8 @@ const Messages = () => {
     } finally {
       setLoading(false);
     }
-    
   }, []);
+
   const unreadTotal = conversations.filter(
     (c) => (c.unreadCount || 0) > 0,
   ).length;
@@ -85,10 +100,12 @@ const Messages = () => {
       navigate("/login");
       return;
     }
+
     load();
   }, [load, navigate]);
 
   const refresh = () => load(true);
+
   useDmEvents({
     "dm:conversation:updated": refresh,
     "dm:request:new": refresh,
@@ -99,12 +116,14 @@ const Messages = () => {
   const respond = async (request, accept) => {
     setBusyId(request.id);
     setError("");
+
     try {
       if (accept) {
         const res = await acceptMessageRequest(request.id);
         navigate(`/messages/${res.conversationId}`);
         return;
       }
+
       await declineMessageRequest(request.id);
       await load(true);
     } catch (err) {
@@ -116,7 +135,10 @@ const Messages = () => {
   };
 
   const empty = (text) => (
-    <Typography variant="body2" sx={{ color: "gray", textAlign: "center", py: 4 }}>
+    <Typography
+      variant="body2"
+      sx={{ color: "gray", textAlign: "center", py: 4 }}
+    >
       {text}
     </Typography>
   );
@@ -124,10 +146,32 @@ const Messages = () => {
   return (
     <>
       <Header />
+
       <Container maxWidth="md" sx={panelSx}>
-        <Typography variant="h5" sx={{ mb: 2 }}>
-          Messages
-        </Typography>
+        {/* Heading and new message button */}
+        <Box
+          display="flex"
+          justifyContent="space-between"
+          alignItems="center"
+          mb={2}
+        >
+          <Typography variant="h5">Messages</Typography>
+
+          <IconButton
+            onClick={() => setNewMessageOpen(true)}
+            aria-label="New message"
+            sx={{
+              color: "white",
+              border: "1px solid rgba(255,255,255,0.25)",
+              borderRadius: 2,
+              "&:hover": {
+                backgroundColor: "rgba(255,255,255,0.1)",
+              },
+            }}
+          >
+            <AddIcon />
+          </IconButton>
+        </Box>
 
         <Tabs
           value={tab}
@@ -147,7 +191,8 @@ const Messages = () => {
                 Chats
               </Badge>
             }
-          />{" "}
+          />
+
           <Tab
             label={
               <Badge
@@ -159,6 +204,7 @@ const Messages = () => {
               </Badge>
             }
           />
+
           <Tab label="Sent" />
         </Tabs>
 
@@ -184,16 +230,16 @@ const Messages = () => {
           <>
             {tab === 0 &&
               (conversations.length === 0 ? (
-                empty(
-                  "No conversations yet. Visit a profile and tap Message to start one.",
-                )
+                empty("No conversations yet. Tap + to start a conversation.")
               ) : (
                 <List>
                   {conversations.map((c) => {
                     const last = c.lastMessage;
+
                     const preview = last
                       ? `${last.senderId === currentUserId ? "You: " : ""}${last.text}`
                       : "No messages yet";
+
                     return (
                       <ListItemButton
                         key={c.id}
@@ -219,6 +265,7 @@ const Messages = () => {
                             noWrap: true,
                           }}
                         />
+
                         {c.unreadCount > 0 && (
                           <Box
                             sx={{
@@ -260,6 +307,7 @@ const Messages = () => {
                           {displayName(r.sender)[0]}
                         </Avatar>
                       </ListItemAvatar>
+
                       <ListItemText
                         primary={`${displayName(r.sender)} (@${r.sender?.username})`}
                         secondary={r.initialMessage}
@@ -270,6 +318,7 @@ const Messages = () => {
                         }}
                         sx={{ minWidth: 200, flex: 1 }}
                       />
+
                       <Box display="flex" gap={1}>
                         <Button
                           variant="contained"
@@ -279,6 +328,7 @@ const Messages = () => {
                         >
                           Accept
                         </Button>
+
                         <Button
                           variant="outlined"
                           color="inherit"
@@ -320,6 +370,7 @@ const Messages = () => {
                           {displayName(r.receiver)[0]}
                         </Avatar>
                       </ListItemAvatar>
+
                       <ListItemText
                         primary={displayName(r.receiver)}
                         secondary={r.initialMessage}
@@ -337,6 +388,41 @@ const Messages = () => {
           </>
         )}
       </Container>
+
+      {/* New message dialog */}
+      <Dialog
+        open={newMessageOpen}
+        onClose={() => setNewMessageOpen(false)}
+        fullWidth
+        maxWidth="sm"
+        PaperProps={{
+          sx: {
+            backgroundColor: "#202020",
+            color: "white",
+            borderRadius: 3,
+          },
+        }}
+      >
+        <DialogTitle
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+          }}
+        >
+          New message
+          <IconButton
+            onClick={() => setNewMessageOpen(false)}
+            sx={{ color: "white" }}
+          >
+            <CloseIcon />
+          </IconButton>
+        </DialogTitle>
+
+        <DialogContent dividers sx={{ borderColor: "rgba(255,255,255,0.12)" }}>
+          <UserSearch />
+        </DialogContent>
+      </Dialog>
     </>
   );
 };
