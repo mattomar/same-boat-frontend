@@ -1,8 +1,10 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useCallback } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { fetchUserProfile } from "../store/userSlice";
 import { fetchPostsByUser } from "../store/postSlice";
 import { useParams } from "react-router-dom";
+import { useSocket } from "../context/SocketContext";
+import { setFriendStatus as setReduxFriendStatus } from "../store/friendSlice";
 
 import {
   CircularProgress,
@@ -26,7 +28,6 @@ import {
 
 import MoreVertIcon from "@mui/icons-material/MoreVert";
 import FlagOutlinedIcon from "@mui/icons-material/FlagOutlined";
-import BlockIcon from "@mui/icons-material/Block";
 
 import Grid from "@mui/material/Grid";
 
@@ -59,6 +60,7 @@ const reportReasons = [
 const Profile = () => {
   const { userId } = useParams();
   const dispatch = useDispatch();
+  const socket = useSocket();
 
   const currentUserId = localStorage.getItem("userId");
   const isOwnProfile = Number(currentUserId) === Number(userId);
@@ -96,7 +98,10 @@ const Profile = () => {
   const postsLoading = useSelector((state) => state.posts.loading);
   const postsError = useSelector((state) => state.posts.error);
 
-  // Check block relationship before fetching another user's profile
+  // --------------------------------
+  // BLOCK STATUS
+  // --------------------------------
+
   useEffect(() => {
     let cancelled = false;
 
@@ -142,7 +147,10 @@ const Profile = () => {
     };
   }, [userId, isOwnProfile]);
 
-  // Only fetch profile if the block check allows access
+  // --------------------------------
+  // FETCH PROFILE
+  // --------------------------------
+
   useEffect(() => {
     if (
       userId &&
@@ -162,14 +170,20 @@ const Profile = () => {
     isBlocked,
   ]);
 
-  // Only fetch posts if the block check allows access
+  // --------------------------------
+  // FETCH POSTS
+  // --------------------------------
+
   useEffect(() => {
     if (userId && !blockStatusLoading && !blockStatusError && !isBlocked) {
       dispatch(fetchPostsByUser(userId));
     }
   }, [dispatch, userId, blockStatusLoading, blockStatusError, isBlocked]);
 
-  // Fetch categories
+  // --------------------------------
+  // FETCH CATEGORIES
+  // --------------------------------
+
   useEffect(() => {
     const loadCategories = async () => {
       try {
@@ -183,37 +197,104 @@ const Profile = () => {
     loadCategories();
   }, []);
 
-  // Fetch friend status
-  useEffect(() => {
-    const loadStatus = async () => {
-      try {
-        const token = localStorage.getItem("token");
+  // --------------------------------
+  // FRIEND STATUS
+  // --------------------------------
 
-        const res = await fetch(`${API_URL}/friends/status/${userProfile.id}`, {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        });
+  const refreshFriendStatus = useCallback(async () => {
+    if (!userProfile?.id || isOwnProfile || isBlocked || blockStatusLoading) {
+      return;
+    }
 
-        if (!res.ok) {
-          throw new Error("Could not fetch friend status");
-        }
+    try {
+      const token = localStorage.getItem("token");
 
-        const data = await res.json();
+      const res = await fetch(`${API_URL}/friends/status/${userProfile.id}`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
 
-        setFriendStatus(data.status);
-        setRequestId(data.requestId);
-      } catch (err) {
-        console.error("Error loading friend status:", err);
+      if (!res.ok) {
+        throw new Error("Could not fetch friend status");
       }
+
+      const data = await res.json();
+
+      const status = data.status || "none";
+      const newRequestId = data.requestId || null;
+
+      setFriendStatus(status);
+      setRequestId(newRequestId);
+
+      // Keep Redux synchronized with the profile status.
+      dispatch(
+        setReduxFriendStatus({
+          userId: userProfile.id,
+          status,
+        }),
+      );
+    } catch (err) {
+      console.error("Error loading friend status:", err);
+    }
+  }, [userProfile?.id, isOwnProfile, isBlocked, blockStatusLoading, dispatch]);
+
+  useEffect(() => {
+    refreshFriendStatus();
+  }, [refreshFriendStatus]);
+
+  // --------------------------------
+  // SOCKET FRIEND EVENTS
+  // --------------------------------
+
+  useEffect(() => {
+    if (!socket || !userProfile?.id || isOwnProfile) return;
+
+    // Someone sent us a friend request.
+    const onFriendRequestReceived = ({ senderUsername, friendRequestId }) => {
+      if (senderUsername !== userProfile.username) return;
+
+      setFriendStatus("pending_received");
+      setRequestId(friendRequestId || null);
+
+      dispatch(
+        setReduxFriendStatus({
+          userId: userProfile.id,
+          status: "pending_received",
+        }),
+      );
     };
 
-    if (userProfile?.id && !isOwnProfile && !isBlocked && !blockStatusLoading) {
-      loadStatus();
-    }
-  }, [userProfile?.id, isOwnProfile, isBlocked, blockStatusLoading]);
+    // Our friend request was accepted, declined, or friendship removed.
+    const onFriendRequestResponded = ({ status, userId: otherUserId }) => {
+      if (Number(otherUserId) !== Number(userProfile.id)) return;
 
-  // Submit account report
+      const newStatus = status === "accepted" ? "friends" : "none";
+
+      setFriendStatus(newStatus);
+      setRequestId(null);
+
+      dispatch(
+        setReduxFriendStatus({
+          userId: userProfile.id,
+          status: newStatus,
+        }),
+      );
+    };
+
+    socket.on("friend-request-received", onFriendRequestReceived);
+    socket.on("friend-request-responded", onFriendRequestResponded);
+
+    return () => {
+      socket.off("friend-request-received", onFriendRequestReceived);
+      socket.off("friend-request-responded", onFriendRequestResponded);
+    };
+  }, [socket, userProfile?.id, userProfile?.username, isOwnProfile, dispatch]);
+
+  // --------------------------------
+  // SUBMIT REPORT
+  // --------------------------------
+
   const handleReportAccount = async () => {
     if (!reportReason) {
       setReportError("Please select a reason for reporting this account.");
@@ -259,7 +340,10 @@ const Profile = () => {
     }
   };
 
-  // Show loading while checking whether the profile is accessible
+  // --------------------------------
+  // LOADING / ACCESS STATES
+  // --------------------------------
+
   if (blockStatusLoading) {
     return (
       <>
@@ -271,7 +355,6 @@ const Profile = () => {
     );
   }
 
-  // If the block check fails, don't reveal the profile
   if (blockStatusError) {
     return (
       <>
@@ -283,7 +366,6 @@ const Profile = () => {
     );
   }
 
-  // Treat blocked profiles as nonexistent
   if (isBlocked) {
     return (
       <>
@@ -300,7 +382,6 @@ const Profile = () => {
     );
   }
 
-  // Profile loading
   if (profileLoading || !userProfile) {
     return (
       <>
@@ -322,6 +403,10 @@ const Profile = () => {
       </>
     );
   }
+
+  // --------------------------------
+  // PROFILE UI
+  // --------------------------------
 
   return (
     <>
@@ -497,9 +582,7 @@ const Profile = () => {
         {/* Posts Section */}
         <Box mt={4}>
           {isOwnProfile && (
-            <>
-              <CreatePostForm categories={categoryList} userId={userId} />
-            </>
+            <CreatePostForm categories={categoryList} userId={userId} />
           )}
 
           <Typography
