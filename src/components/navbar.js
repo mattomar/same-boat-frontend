@@ -5,6 +5,7 @@ import { Link as RouterLink, useNavigate, useLocation } from "react-router-dom";
 import UserSearch from "../components/userSearch";
 import { disconnectDmSocket } from "../utils/dmSocket";
 import { getUnreadNotificationCount, getConversations } from "../utils/api";
+import { logoutUser } from "../utils/auth";
 
 const API_URL = "http://localhost:3079/api";
 
@@ -152,19 +153,25 @@ function Navbar() {
     };
   }, [isLoggedIn, location.pathname]);
 
-  const handleLogout = () => {
-    disconnectDmSocket();
-    localStorage.removeItem("token");
-    localStorage.removeItem("userId");
+  useEffect(() => {
+    const handleAuthLogout = () => {
+      setIsLoggedIn(false);
+      setIsAdmin(false);
+      setUnreadNotifications(0);
+      setUnreadMessages(0);
+      setOpenSearch(false);
+    };
 
-    setIsLoggedIn(false);
-    setIsAdmin(false);
-    setUnreadNotifications(0);
-    setUnreadMessages(0);
-    setOpenSearch(false);
+    window.addEventListener("auth:logout", handleAuthLogout);
 
-    navigate("/");
-  };
+    return () => {
+      window.removeEventListener("auth:logout", handleAuthLogout);
+    };
+  }, []);
+
+const handleLogout = () => {
+  logoutUser();
+};
 
   return (
     <Box

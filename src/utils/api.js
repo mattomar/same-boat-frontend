@@ -1,4 +1,5 @@
 import axios from "axios";
+import { logoutUser } from "./auth";
 
 const API_URL = "http://localhost:3079";
 
@@ -550,9 +551,21 @@ axios.interceptors.response.use(
   (res) => res,
   (error) => {
     const data = error.response && error.response.data;
+    const status = error.response?.status;
+
+    // Automatically log out when an authenticated request
+    // receives an expired or invalid JWT response.
     if (
-      error.response &&
-      error.response.status === 403 &&
+      status === 401 &&
+      localStorage.getItem("token") &&
+      error.config?.headers?.Authorization
+    ) {
+      logoutUser();
+    }
+
+    // Preserve existing banned-account handling.
+    if (
+      status === 403 &&
       data &&
       data.banned &&
       window.location.pathname !== "/banned"
@@ -560,6 +573,7 @@ axios.interceptors.response.use(
       window.history.pushState({}, "", "/banned");
       window.dispatchEvent(new PopStateEvent("popstate"));
     }
+
     return Promise.reject(error);
   },
 );
