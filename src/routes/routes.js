@@ -13,7 +13,7 @@ import Settings from "../pages/seetings";
 import AdminDashboard from "../pages/adminDashboard";
 import BannedAppeal from "../pages/BannedAppeal";
 import MatchPage from "../pages/MatchPage";
-
+import VideoCall from "../pages/VideoCall";
 import React from "react";
 
 const routes = [
@@ -23,11 +23,8 @@ const routes = [
   },
   {
     path: "/match",
-    element: (
-      <SocketProvider>
-        <MatchPage />
-      </SocketProvider>
-    ),
+    element: <MatchPage />
+    ,
   },
   {
     path: "/login",
@@ -76,6 +73,10 @@ const routes = [
   {
     path: "/banned",
     element: <BannedAppeal />,
+  },
+  {
+    path: "/video-call/:callId",
+    element: <VideoCall />,
   },
 ];
 

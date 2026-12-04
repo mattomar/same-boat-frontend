@@ -416,7 +416,6 @@ export const declineMessageRequest = async (requestId) => {
   }
 };
 
-
 export const markConversationRead = async (conversationId) => {
   try {
     const response = await axios.post(
@@ -433,7 +432,6 @@ export const markConversationRead = async (conversationId) => {
     return dmError(e);
   }
 };
-
 
 export const removeFriend = async (userId) => {
   try {
@@ -473,103 +471,197 @@ export const deleteDirectMessage = async (messageId) => {
     console.error("Delete message error:", error);
     throw error.response ? error.response.data : error.message;
   }
-
-  
 };
 
-  export const deleteConversation = async (conversationId) => {
-    try {
-      return (
-        await axios.delete(
-          `${API_URL}/api/messages/conversations/${conversationId}`,
-          dmAuth(),
-        )
-      ).data;
-    } catch (e) {
-      return dmError(e);
-    }
-  };
+export const deleteConversation = async (conversationId) => {
+  try {
+    return (
+      await axios.delete(
+        `${API_URL}/api/messages/conversations/${conversationId}`,
+        dmAuth(),
+      )
+    ).data;
+  } catch (e) {
+    return dmError(e);
+  }
+};
 
-  export const blockUser = async (userId) => {
-    try {
-      return (await axios.post(`${API_URL}/api/blocks/${userId}`, {}, dmAuth()))
-        .data;
-    } catch (e) {
-      return dmError(e);
-    }
-  };
+export const blockUser = async (userId) => {
+  try {
+    return (await axios.post(`${API_URL}/api/blocks/${userId}`, {}, dmAuth()))
+      .data;
+  } catch (e) {
+    return dmError(e);
+  }
+};
 
-  export const unblockUser = async (userId) => {
-    try {
-      return (await axios.delete(`${API_URL}/api/blocks/${userId}`, dmAuth()))
-        .data;
-    } catch (e) {
-      return dmError(e);
-    }
-  };
+export const unblockUser = async (userId) => {
+  try {
+    return (await axios.delete(`${API_URL}/api/blocks/${userId}`, dmAuth()))
+      .data;
+  } catch (e) {
+    return dmError(e);
+  }
+};
 
-  export const getBlockedUsers = async () => {
-    try {
-      return (await axios.get(`${API_URL}/api/blocks`, dmAuth())).data;
-    } catch (e) {
-      return dmError(e);
-    }
-  };
+export const getBlockedUsers = async () => {
+  try {
+    return (await axios.get(`${API_URL}/api/blocks`, dmAuth())).data;
+  } catch (e) {
+    return dmError(e);
+  }
+};
 
-  export const checkBlockStatus = async (userId) => {
-    try {
-      return (
-        await axios.get(`${API_URL}/api/blocks/check/${userId}`, dmAuth())
-      ).data;
-    } catch (e) {
-      return dmError(e);
-    }
-  };
+export const checkBlockStatus = async (userId) => {
+  try {
+    return (await axios.get(`${API_URL}/api/blocks/check/${userId}`, dmAuth()))
+      .data;
+  } catch (e) {
+    return dmError(e);
+  }
+};
 
-  export const getBanStatus = async () => {
-    try {
-      return (
-        await axios.get(
-          `${API_URL}/api/moderation-appeals/ban-status`,
-          dmAuth(),
-        )
-      ).data;
-    } catch (e) {
-      return dmError(e);
-    }
-  };
+export const getBanStatus = async () => {
+  try {
+    return (
+      await axios.get(`${API_URL}/api/moderation-appeals/ban-status`, dmAuth())
+    ).data;
+  } catch (e) {
+    return dmError(e);
+  }
+};
 
-  export const submitModerationAppeal = async (
-    moderationLogId,
-    explanation,
-  ) => {
-    try {
-      return (
-        await axios.post(
-          `${API_URL}/api/moderation-appeals`,
-          { moderationLogId, explanation },
-          dmAuth(),
-        )
-      ).data;
-    } catch (e) {
-      return dmError(e);
-    }
-  };
+export const submitModerationAppeal = async (moderationLogId, explanation) => {
+  try {
+    return (
+      await axios.post(
+        `${API_URL}/api/moderation-appeals`,
+        { moderationLogId, explanation },
+        dmAuth(),
+      )
+    ).data;
+  } catch (e) {
+    return dmError(e);
+  }
+};
 
-  // If a user gets banned mid-session, send them to the appeal page
-  axios.interceptors.response.use(
-    (res) => res,
-    (error) => {
-      const data = error.response && error.response.data;
-      if (
-        error.response &&
-        error.response.status === 403 &&
-        data &&
-        data.banned &&
-        window.location.pathname !== "/banned"
-      ) {
+// If a user gets banned mid-session, send them to the appeal page
+axios.interceptors.response.use(
+  (res) => res,
+  (error) => {
+    const data = error.response && error.response.data;
+    if (
+      error.response &&
+      error.response.status === 403 &&
+      data &&
+      data.banned &&
+      window.location.pathname !== "/banned"
+    ) {
       window.history.pushState({}, "", "/banned");
-      window.dispatchEvent(new PopStateEvent("popstate"));      }
-      return Promise.reject(error);
-    },
-  );
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    }
+    return Promise.reject(error);
+  },
+);
+
+// --------------------------------------------------
+// VIDEO CALL APIs
+// --------------------------------------------------
+
+export const startVideoCall = async (conversationId) => {
+  try {
+    return (
+      await axios.post(
+        `${API_URL}/api/video-calls/start`,
+        { conversationId },
+        dmAuth(),
+      )
+    ).data;
+  } catch (e) {
+    return dmError(e);
+  }
+};
+
+export const acceptVideoCall = async (callId) => {
+  try {
+    return (
+      await axios.post(
+        `${API_URL}/api/video-calls/${callId}/accept`,
+        {},
+        dmAuth(),
+      )
+    ).data;
+  } catch (e) {
+    return dmError(e);
+  }
+};
+
+export const declineVideoCall = async (callId) => {
+  try {
+    return (
+      await axios.post(
+        `${API_URL}/api/video-calls/${callId}/decline`,
+        {},
+        dmAuth(),
+      )
+    ).data;
+  } catch (e) {
+    return dmError(e);
+  }
+};
+
+export const cancelVideoCall = async (callId) => {
+  try {
+    return (
+      await axios.post(
+        `${API_URL}/api/video-calls/${callId}/cancel`,
+        {},
+        dmAuth(),
+      )
+    ).data;
+  } catch (e) {
+    return dmError(e);
+  }
+};
+
+export const endVideoCall = async (callId) => {
+  try {
+    return (
+      await axios.post(`${API_URL}/api/video-calls/${callId}/end`, {}, dmAuth())
+    ).data;
+  } catch (e) {
+    return dmError(e);
+  }
+};
+
+export const getVideoCallToken = async (callId) => {
+  try {
+    return (
+      await axios.post(
+        `${API_URL}/api/video-calls/${callId}/token`,
+        {},
+        dmAuth(),
+      )
+    ).data;
+  } catch (e) {
+    return dmError(e);
+  }
+};
+
+export const getVideoCall = async (callId) => {
+  try {
+    return (await axios.get(`${API_URL}/api/video-calls/${callId}`, dmAuth()))
+      .data;
+  } catch (e) {
+    return dmError(e);
+  }
+};
+
+export const getIncomingCalls = async () => {
+  try {
+    return (await axios.get(`${API_URL}/api/video-calls/incoming`, dmAuth()))
+      .data;
+  } catch (e) {
+    return dmError(e);
+  }
+};

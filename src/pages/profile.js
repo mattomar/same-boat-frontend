@@ -61,7 +61,7 @@ const reportReasons = [
 const Profile = () => {
   const { userId } = useParams();
   const dispatch = useDispatch();
-  const socket = useSocket();
+  const {socket} = useSocket();
 
   const currentUserId = localStorage.getItem("userId");
   const isOwnProfile = Number(currentUserId) === Number(userId);

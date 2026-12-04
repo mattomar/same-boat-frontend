@@ -1,28 +1,163 @@
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, {
+  createContext,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { io } from "socket.io-client";
+import { getDmSocket } from "../utils/dmSocket";
+import { getIncomingCalls } from "../utils/api";
 
 const SocketContext = createContext(null);
 
 export const SocketProvider = ({ children }) => {
   const [socket, setSocket] = useState(null);
+  const [incomingCall, setIncomingCall] = useState(null);
+  const [outgoingCall, setOutgoingCall] = useState(null);
+  const [acceptedCall, setAcceptedCall] = useState(null);
+
+  // Prevent dismissed calls from reappearing.
+  const dismissedCallIds = useRef(new Set());
+
+  const dismissIncomingCall = (callId) => {
+    if (!callId) return;
+
+    dismissedCallIds.current.add(callId);
+
+    setIncomingCall((current) => (current?.id === callId ? null : current));
+  };
 
   useEffect(() => {
-    // Logged-in users send their JWT so the server can offer "Reveal names".
-    // Anonymous users connect exactly as before (no token).
+    // Existing default namespace connection (random chat).
     const token = localStorage.getItem("token");
+
     const newSocket = io(
       "http://localhost:3079",
       token ? { auth: { token } } : {},
-    ); // your server URL
+    );
+
     setSocket(newSocket);
+
+    // Reuse the shared authenticated /dm connection.
+    const dmSocket = getDmSocket();
+
+    if (!dmSocket) {
+      return () => {
+        newSocket.disconnect();
+      };
+    }
+
+    const handleIncoming = (data) => {
+      const call = data?.call;
+
+      if (!call) return;
+      if (dismissedCallIds.current.has(call.id)) return;
+
+      setIncomingCall(call);
+    };
+
+    const handleAccepted = (data) => {
+      if (data?.call?.id) {
+        dismissedCallIds.current.add(data.call.id);
+      }
+
+      setIncomingCall(null);
+      setAcceptedCall(data.call);
+    };
+
+    const handleDeclined = (data) => {
+      if (data?.call?.id) {
+        dismissedCallIds.current.add(data.call.id);
+      }
+
+      setIncomingCall(null);
+      setOutgoingCall(null);
+    };
+
+    const handleCancelled = (data) => {
+      if (data?.call?.id) {
+        dismissedCallIds.current.add(data.call.id);
+      }
+
+      setIncomingCall(null);
+    };
+
+    const handleEnded = (data) => {
+      if (data?.call?.id) {
+        dismissedCallIds.current.add(data.call.id);
+      }
+
+      setIncomingCall(null);
+      setOutgoingCall(null);
+      setAcceptedCall(null);
+    };
+
+    const handleMissed = (data) => {
+      if (data?.call?.id) {
+        dismissedCallIds.current.add(data.call.id);
+      }
+
+      setIncomingCall(null);
+      setOutgoingCall(null);
+      setAcceptedCall(null);
+    };
+
+    const loadIncomingCalls = async () => {
+      try {
+        const response = await getIncomingCalls();
+
+        console.log("PENDING CALLS RESPONSE:", response);
+
+        const pendingCall = response?.calls?.find(
+          (call) => !dismissedCallIds.current.has(call.id),
+        );
+
+        setIncomingCall(pendingCall || null);
+      } catch (error) {
+        console.error("Failed to recover incoming calls:", error);
+      }
+    };
+
+    // Recover calls when the app loads or reconnects.
+    loadIncomingCalls();
+
+    dmSocket.on("connect", loadIncomingCalls);
+    dmSocket.on("video-call:incoming", handleIncoming);
+    dmSocket.on("video-call:accepted", handleAccepted);
+    dmSocket.on("video-call:declined", handleDeclined);
+    dmSocket.on("video-call:cancelled", handleCancelled);
+    dmSocket.on("video-call:ended", handleEnded);
+    dmSocket.on("video-call:missed", handleMissed);
 
     return () => {
       newSocket.disconnect();
+
+      dmSocket.off("video-call:incoming", handleIncoming);
+      dmSocket.off("video-call:accepted", handleAccepted);
+      dmSocket.off("video-call:declined", handleDeclined);
+      dmSocket.off("video-call:cancelled", handleCancelled);
+      dmSocket.off("video-call:ended", handleEnded);
+      dmSocket.off("video-call:missed", handleMissed);
+      dmSocket.off("connect", loadIncomingCalls);
     };
   }, []);
 
   return (
-    <SocketContext.Provider value={socket}>{children}</SocketContext.Provider>
+    <SocketContext.Provider
+      value={{
+        socket,
+        incomingCall,
+        setIncomingCall,
+        dismissIncomingCall,
+        outgoingCall,
+        setOutgoingCall,
+        acceptedCall,
+        setAcceptedCall,
+      }}
+    >
+      {children}
+    </SocketContext.Provider>
   );
 };
 

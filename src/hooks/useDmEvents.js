@@ -7,6 +7,7 @@ export default function useDmEvents(handlers) {
   const ref = useRef(handlers);
   ref.current = handlers;
   const eventKey = Object.keys(handlers).sort().join("|");
+  
 
   useEffect(() => {
     const socket = getDmSocket();
@@ -18,4 +19,5 @@ export default function useDmEvents(handlers) {
     });
     return () => bound.forEach(([event, fn]) => socket.off(event, fn));
   }, [eventKey]);
+  
 }

@@ -148,7 +148,7 @@ const Messages = () => {
       <Header />
 
       <Container maxWidth="md" sx={panelSx}>
-        {/* Heading and new message button */}
+        {/* Heading and buttons */}
         <Box
           display="flex"
           justifyContent="space-between"
@@ -157,20 +157,30 @@ const Messages = () => {
         >
           <Typography variant="h5">Messages</Typography>
 
-          <IconButton
-            onClick={() => setNewMessageOpen(true)}
-            aria-label="New message"
-            sx={{
-              color: "white",
-              border: "1px solid rgba(255,255,255,0.25)",
-              borderRadius: 2,
-              "&:hover": {
-                backgroundColor: "rgba(255,255,255,0.1)",
-              },
-            }}
-          >
-            <AddIcon />
-          </IconButton>
+          <Box display="flex" gap={1}>
+            <Button
+              variant="outlined"
+              color="inherit"
+              onClick={() => navigate("/video-call/test-room-123")}
+            >
+              Test video
+            </Button>
+
+            <IconButton
+              onClick={() => setNewMessageOpen(true)}
+              aria-label="New message"
+              sx={{
+                color: "white",
+                border: "1px solid rgba(255,255,255,0.25)",
+                borderRadius: 2,
+                "&:hover": {
+                  backgroundColor: "rgba(255,255,255,0.1)",
+                },
+              }}
+            >
+              <AddIcon />
+            </IconButton>
+          </Box>
         </Box>
 
         <Tabs

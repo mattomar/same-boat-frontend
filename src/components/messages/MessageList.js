@@ -10,7 +10,25 @@ import {
   Typography,
 } from "@mui/material";
 import MoreVertIcon from "@mui/icons-material/MoreVert";
+import PhoneMissedIcon from "@mui/icons-material/PhoneMissed";
+import VideocamIcon from "@mui/icons-material/Videocam";
 import { formatTimestamp } from "../../utils/dmFormat";
+
+const formatCallDuration = (seconds) => {
+  const total = Math.max(0, Number(seconds) || 0);
+
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const remainingSeconds = total % 60;
+
+  if (hours > 0) {
+    return `${hours}:${String(minutes).padStart(2, "0")}:${String(
+      remainingSeconds,
+    ).padStart(2, "0")}`;
+  }
+
+  return `${minutes}:${String(remainingSeconds).padStart(2, "0")}`;
+};
 
 const MessageList = ({
   messages,
@@ -112,9 +130,73 @@ const MessageList = ({
       )}
 
       {messages.map((m) => {
-        const mine = Number(m.senderId) === currentUserId;
+        const mine = Number(m.senderId) === Number(currentUserId);
         const deleted = Boolean(m.deletedAt);
 
+        // Call history entries
+        if (m.type === "missed_call" || m.type === "video_call") {
+          const missed = m.type === "missed_call";
+
+          return (
+            <Box
+              key={m.id}
+              sx={{
+                display: "flex",
+                justifyContent: mine ? "flex-end" : "flex-start",
+                width: "100%",
+                py: 0.75,
+              }}
+            >
+              <Box
+                sx={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 1.25,
+                  px: 2,
+                  py: 1,
+                  borderRadius: 3,
+                  backgroundColor: "rgba(255,255,255,0.055)",
+                  border: "1px solid rgba(255,255,255,0.09)",
+                  maxWidth: "85%",
+                }}
+              >
+                {missed ? (
+                  <PhoneMissedIcon sx={{ color: "#ff6b6b", fontSize: 21 }} />
+                ) : (
+                  <VideocamIcon sx={{ color: "#66bb6a", fontSize: 21 }} />
+                )}
+
+                <Box>
+                  <Typography
+                    variant="body2"
+                    sx={{
+                      color: missed ? "#ff8585" : "white",
+                      fontWeight: 600,
+                    }}
+                  >
+                    {missed ? "Missed video call" : "Video call"}
+                  </Typography>
+
+                  {!missed && (
+                    <Typography variant="caption" sx={{ color: "gray" }}>
+                      {formatCallDuration(m.callDurationSeconds)}
+                    </Typography>
+                  )}
+
+                  <Typography
+                    variant="caption"
+                    display="block"
+                    sx={{ color: "gray" }}
+                  >
+                    {formatTimestamp(m.createdAt)}
+                  </Typography>
+                </Box>
+              </Box>
+            </Box>
+          );
+        }
+
+        // Regular messages
         return (
           <Box
             key={m.id}

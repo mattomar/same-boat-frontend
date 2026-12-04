@@ -148,6 +148,10 @@ const Conversation = () => {
         ),
       );
     },
+
+    "video-call:incoming": (data) => {
+      console.log("Incoming video call:", data.call);
+    },
   });
 
   // Scroll to newest message
@@ -294,6 +298,7 @@ const Conversation = () => {
       >
         <ConversationHeader
           otherUser={otherUser}
+          conversationId={convId}
           onBack={() => navigate("/messages")}
           onDeleteConversation={handleDeleteConversation}
           deletingConversation={deletingConversation}

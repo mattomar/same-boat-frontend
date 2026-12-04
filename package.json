@@ -12,6 +12,8 @@
   "dependencies": {
     "@emotion/react": "^11.11.4",
     "@emotion/styled": "^11.11.5",
+    "@livekit/components-react": "^2.9.26",
+    "@livekit/components-styles": "^1.2.0",
     "@mui/icons-material": "^5.11.16",
     "@mui/material": "^5.15.8",
     "@react-three/drei": "^9.86.5",
@@ -21,6 +23,7 @@
     "framer-motion": "^11.0.5",
     "framer-motion-3d": "^11.18.2",
     "jwt-decode": "^4.0.0",
+    "livekit-client": "^2.25.0",
     "react": "^18.2.0",
     "react-awesome-button": "^7.0.5",
     "react-dom": "^18.2.0",

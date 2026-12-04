@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Avatar,
   Box,
@@ -7,17 +7,31 @@ import {
   Menu,
   MenuItem,
   Typography,
+  Tooltip,
 } from "@mui/material";
+
 import MoreVertIcon from "@mui/icons-material/MoreVert";
+import VideocamIcon from "@mui/icons-material/Videocam";
+
+import { useNavigate } from "react-router-dom";
 import { displayName } from "../../utils/dmFormat";
+import { startVideoCall, cancelVideoCall } from "../../utils/api";
+import { useSocket } from "../../context/SocketContext";
 
 const ConversationHeader = ({
   otherUser,
+  conversationId,
   onBack,
   onDeleteConversation,
   deletingConversation,
 }) => {
   const [menuAnchor, setMenuAnchor] = useState(null);
+  const [startingCall, setStartingCall] = useState(false);
+  const [calling, setCalling] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
+
+  const navigate = useNavigate();
+const { outgoingCall, setOutgoingCall } = useSocket();
 
   const handleClose = () => setMenuAnchor(null);
 
@@ -25,6 +39,61 @@ const ConversationHeader = ({
     handleClose();
     onDeleteConversation();
   };
+
+  // Start an outgoing call.
+
+const handleVideoCall = async () => {
+  try {
+    setStartingCall(true);
+
+    const data = await startVideoCall(conversationId);
+
+    setOutgoingCall(data.call);
+    navigate(`/video-call/${data.call.id}`);
+  } catch (error) {
+    console.error("Start video call error:", error);
+
+    if (error.response?.data?.code === "USER_BUSY") {
+      alert(error.response.data.message);
+    } else {
+      alert(
+        error.response?.data?.message ||
+          error.message ||
+          "Could not start video call.",
+      );
+    }
+  } finally {
+    setStartingCall(false);
+  }
+};
+
+  // Cancel an outgoing call while it is ringing.
+  const handleCancelCall = async () => {
+    if (!outgoingCall) return;
+
+    try {
+      setCancelling(true);
+
+      await cancelVideoCall(outgoingCall.id);
+
+      setOutgoingCall(null);
+      setAcceptedCall(null);
+      setCalling(false);
+    } catch (error) {
+      console.error("Cancel call error:", error);
+      alert(error.message || "Could not cancel the call.");
+    } finally {
+      setCancelling(false);
+    }
+  };
+
+  
+  // Reset calling state when the call is declined or cancelled.
+  useEffect(() => {
+    if (!outgoingCall) {
+      setCalling(false);
+    }
+  }, [outgoingCall]);
 
   return (
     <Box
@@ -60,13 +129,47 @@ const ConversationHeader = ({
             @{otherUser.username}
           </Typography>
         )}
+
+        {calling && (
+          <Typography
+            variant="caption"
+            sx={{ display: "block", color: "#4fbc90" }}
+          >
+            Calling... waiting for answer
+          </Typography>
+        )}
       </Box>
+
+      {calling ? (
+        <Button
+          size="small"
+          variant="outlined"
+          color="error"
+          onClick={handleCancelCall}
+          disabled={cancelling}
+        >
+          {cancelling ? "Cancelling..." : "Cancel call"}
+        </Button>
+      ) : (
+        <Tooltip title={startingCall ? "Starting call..." : "Video call"}>
+          <span>
+            <IconButton
+              color="inherit"
+              aria-label="Start video call"
+              onClick={handleVideoCall}
+              disabled={!otherUser || deletingConversation || startingCall}
+            >
+              <VideocamIcon />
+            </IconButton>
+          </span>
+        </Tooltip>
+      )}
 
       <IconButton
         color="inherit"
         aria-label="Conversation options"
         onClick={(event) => setMenuAnchor(event.currentTarget)}
-        disabled={deletingConversation}
+        disabled={deletingConversation || calling}
       >
         <MoreVertIcon />
       </IconButton>
