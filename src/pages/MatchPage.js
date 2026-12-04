@@ -23,7 +23,7 @@ import { setFriendStatus } from "../store/friendSlice";
 import { displayName } from "../utils/dmFormat";
 
 const MatchPage = () => {
-  const socket = useSocket();
+  const {socket} = useSocket();
   const navigate = useNavigate();
   const dispatch = useDispatch();
 

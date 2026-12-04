@@ -11,6 +11,8 @@ import store from "./store";
 import { SocketProvider } from "./context/SocketContext";
 import IncomingCallNotification from "./components/IncomingCallNotification";
 
+import backgroundVideo from "./assets/bg1.mp4";
+
 function AppRoutes() {
   const element = useRoutes(routes);
   return element;
@@ -21,10 +23,16 @@ function App() {
     <Provider store={store}>
       <ThemeProvider theme={theme}>
         <Router>
-          <SocketProvider>
-            <IncomingCallNotification />
-            <AppRoutes />
-          </SocketProvider>
+          <video className="background-video" autoPlay muted loop playsInline>
+            <source src={backgroundVideo} type="video/mp4" />
+          </video>
+
+          <div className="app-content">
+            <SocketProvider>
+              <IncomingCallNotification />
+              <AppRoutes />
+            </SocketProvider>
+          </div>
         </Router>
       </ThemeProvider>
     </Provider>

@@ -29,7 +29,7 @@ export const SocketProvider = ({ children }) => {
   };
 
   useEffect(() => {
-    // Existing default namespace connection (random chat).
+    // Create the default namespace connection.
     const token = localStorage.getItem("token");
 
     const newSocket = io(
@@ -39,12 +39,28 @@ export const SocketProvider = ({ children }) => {
 
     setSocket(newSocket);
 
+    // Refresh socket authentication after login/logout.
+    const handleAuthChange = () => {
+      const updatedToken = localStorage.getItem("token");
+
+      newSocket.auth = updatedToken ? { token: updatedToken } : {};
+
+      newSocket.disconnect();
+      newSocket.connect();
+    };
+
+    window.addEventListener("auth:login", handleAuthChange);
+    window.addEventListener("auth:logout", handleAuthChange);
+
     // Reuse the shared authenticated /dm connection.
     const dmSocket = getDmSocket();
 
     if (!dmSocket) {
       return () => {
         newSocket.disconnect();
+
+        window.removeEventListener("auth:login", handleAuthChange);
+        window.removeEventListener("auth:logout", handleAuthChange);
       };
     }
 
@@ -132,6 +148,9 @@ export const SocketProvider = ({ children }) => {
 
     return () => {
       newSocket.disconnect();
+
+      window.removeEventListener("auth:login", handleAuthChange);
+      window.removeEventListener("auth:logout", handleAuthChange);
 
       dmSocket.off("video-call:incoming", handleIncoming);
       dmSocket.off("video-call:accepted", handleAccepted);

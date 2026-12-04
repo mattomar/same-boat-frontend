@@ -1,9 +1,15 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import AuthForm from "../components/authForm";
-import { Container, Typography, CircularProgress, Box, Alert } from "@mui/material";
+import {
+  Container,
+  Typography,
+  CircularProgress,
+  Box,
+  Alert,
+} from "@mui/material";
 import { jwtDecode } from "jwt-decode";
-import { logIn, getBanStatus } from "../utils/api"; // your async function
+import { logIn, getBanStatus } from "../utils/api";
 
 const Login = () => {
   const navigate = useNavigate();
@@ -17,9 +23,7 @@ const Login = () => {
     setError(null);
 
     try {
-      // Assuming formData is FormData, convert to plain object
       const data = await logIn(formData);
-
 
       const decoded = jwtDecode(data.token);
       const userId = decoded.userId;
@@ -27,8 +31,12 @@ const Login = () => {
       localStorage.setItem("token", data.token);
       localStorage.setItem("userId", userId);
 
-const status = await getBanStatus();
-navigate(status.banned ? "/banned" : "/");
+      // Tell SocketContext to reconnect with the new JWT.
+      window.dispatchEvent(new Event("auth:login"));
+
+      const status = await getBanStatus();
+
+      navigate(status.banned ? "/banned" : "/");
     } catch (err) {
       setError(typeof err === "string" ? err : err.message || "Login failed");
     } finally {
