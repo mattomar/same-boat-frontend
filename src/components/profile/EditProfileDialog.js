@@ -26,6 +26,8 @@ const EditProfileDialog = ({ open, onClose, userProfile }) => {
   const [avatarFile, setAvatarFile] = useState(null);
   const [preview, setPreview] = useState("");
   const [error, setError] = useState("");
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
 
   useEffect(() => {
     if (open && userProfile) {
@@ -34,6 +36,8 @@ const EditProfileDialog = ({ open, onClose, userProfile }) => {
       setAvatarFile(null);
       setPreview(userProfile.profile?.avatarUrl || "");
       setError("");
+      setFirstName(userProfile.firstName || "");
+      setLastName(userProfile.lastName || "");
     }
   }, [open, userProfile]);
 
@@ -68,6 +72,11 @@ const EditProfileDialog = ({ open, onClose, userProfile }) => {
   const handleSave = async () => {
     const trimmedUsername = username.trim();
 
+    if (!firstName.trim() || !lastName.trim()) {
+      setError("First and last name are required.");
+      return;
+    }
+
     if (trimmedUsername.length < 3 || trimmedUsername.length > 25) {
       setError("Username must be between 3 and 25 characters.");
       return;
@@ -86,6 +95,8 @@ const EditProfileDialog = ({ open, onClose, userProfile }) => {
       await dispatch(
         updateUserProfile({
           userId: userProfile.id,
+          firstName: firstName.trim(),
+          lastName: lastName.trim(),
           username: trimmedUsername,
           bio: bio.trim(),
           avatarFile,
@@ -155,6 +166,24 @@ const EditProfileDialog = ({ open, onClose, userProfile }) => {
             {error}
           </Alert>
         )}
+
+        <TextField
+          fullWidth
+          label="First name"
+          value={firstName}
+          onChange={(e) => setFirstName(e.target.value)}
+          margin="normal"
+          disabled={updating}
+        />
+
+        <TextField
+          fullWidth
+          label="Last name"
+          value={lastName}
+          onChange={(e) => setLastName(e.target.value)}
+          margin="normal"
+          disabled={updating}
+        />
 
         <TextField
           fullWidth

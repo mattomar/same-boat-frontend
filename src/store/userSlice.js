@@ -6,13 +6,16 @@ const API_URL = "http://localhost:3079";
 // FETCH USER PROFILE
 export const fetchUserProfile = createAsyncThunk(
   "user/fetchUserProfile",
-  async (userId, thunkAPI) => {
+  async (username, thunkAPI) => {
     try {
-      const response = await axios.get(`${API_URL}/profile/${userId}`, {
-        headers: {
-          Authorization: `Bearer ${localStorage.getItem("token")}`,
+      const response = await axios.get(
+        `${API_URL}/profile/${encodeURIComponent(username)}`,
+        {
+          headers: {
+            Authorization: `Bearer ${localStorage.getItem("token")}`,
+          },
         },
-      });
+      );
 
       return response.data;
     } catch (error) {
@@ -26,12 +29,15 @@ export const fetchUserProfile = createAsyncThunk(
 );
 
 // UPDATE OWN PROFILE
+
 export const updateUserProfile = createAsyncThunk(
   "user/updateUserProfile",
-  async ({ username, bio, avatarFile }, thunkAPI) => {
+  async ({ firstName, lastName, username, bio, avatarFile }, thunkAPI) => {
     try {
       const formData = new FormData();
 
+      formData.append("firstName", firstName);
+      formData.append("lastName", lastName);
       formData.append("username", username);
       formData.append("bio", bio);
 
@@ -55,6 +61,7 @@ export const updateUserProfile = createAsyncThunk(
     }
   },
 );
+
 
 const userSlice = createSlice({
   name: "user",
@@ -88,10 +95,14 @@ const userSlice = createSlice({
         state.loading = false;
 
         const user = action.payload;
+        const username = action.meta.arg;
 
+        // Cache by username for profile routes.
+        state.profiles[username] = JSON.parse(JSON.stringify(user));
+
+        // Keep the numeric ID entry for compatibility with existing code.
         state.profiles[user.id] = JSON.parse(JSON.stringify(user));
       })
-
       .addCase(fetchUserProfile.rejected, (state, action) => {
         state.loading = false;
         state.error = action.payload;
@@ -110,7 +121,7 @@ const userSlice = createSlice({
         const { user, profile } = action.payload;
 
         if (user?.id) {
-          state.profiles[user.id] = {
+          const updatedProfile = {
             ...state.profiles[user.id],
             ...user,
             profile: {
@@ -118,6 +129,13 @@ const userSlice = createSlice({
               ...profile,
             },
           };
+
+          // Keep both cache entries in sync.
+          state.profiles[user.id] = updatedProfile;
+
+          if (user.username) {
+            state.profiles[user.username] = updatedProfile;
+          }
         }
       })
 
