@@ -7,13 +7,16 @@ module.exports = {
     path: path.resolve(__dirname, "dist"),
     filename: "index.bundle.js",
     clean: true,
+    publicPath: "/",
   },
   devServer: {
     port: 30056,
     open: true,
     hot: true,
-    historyApiFallback: true,
-    static: path.resolve(__dirname, "dist"),
+    historyApiFallback: {
+      disableDotRule: true,
+    },
+    static: false,
   },
   module: {
     rules: [
