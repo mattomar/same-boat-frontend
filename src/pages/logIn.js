@@ -25,11 +25,10 @@ const Login = () => {
     try {
       const data = await logIn(formData);
 
-      const decoded = jwtDecode(data.token);
-      const userId = decoded.userId;
 
-      localStorage.setItem("token", data.token);
-      localStorage.setItem("userId", userId);
+localStorage.setItem("token", data.token);
+localStorage.setItem("userId", data.user.id);
+localStorage.setItem("username", data.user.username);
 
       // Tell SocketContext to reconnect with the new JWT.
       window.dispatchEvent(new Event("auth:login"));
@@ -47,7 +46,7 @@ const Login = () => {
   return (
     <Container maxWidth="sm">
       <Box mt={10}>
-        <Typography variant="h4" align="center" gutterBottom>
+        <Typography variant="h4" align="center" gutterBottom color="#fff">
           Welcome Back
         </Typography>
 

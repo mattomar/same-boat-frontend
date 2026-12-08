@@ -721,7 +721,21 @@ const MatchPage = () => {
 
       body = (
         <>
-          <Avatar src={p.avatarUrl || undefined} sx={{ width: 40, height: 40 }}>
+          <Avatar
+            src={p.avatarUrl || undefined}
+            onClick={() =>
+              window.open(
+                `/profile/${p.username}`,
+                "_blank",
+                "noopener,noreferrer",
+              )
+            }
+            sx={{
+              width: 40,
+              height: 40,
+              cursor: "pointer",
+            }}
+          >
             {displayName(p)[0]}
           </Avatar>
 
@@ -744,7 +758,7 @@ const MatchPage = () => {
 
           <Button
             component="a"
-            href={`/profile/${p.id}`}
+            href={`/profile/${p.username}`}
             target="_blank"
             rel="noopener noreferrer"
             size="small"

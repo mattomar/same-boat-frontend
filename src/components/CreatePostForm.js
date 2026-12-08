@@ -179,28 +179,31 @@ const handleYoutubeUrlSubmit = () => {
     <Box maxWidth="500px" width="100%" m="0 auto">
       {/* Collapsed Create Post Button */}
       {!isFormOpen && (
-        <Button
-          fullWidth
-          onClick={() => setIsFormOpen(true)}
-          startIcon={<Add />}
-          variant="contained"
-          sx={{
-            justifyContent: "flex-start",
-            borderRadius: "30px",
-            backgroundColor: "#333",
-            color: "white",
-            padding: "12px 20px",
-            textTransform: "none",
-            fontSize: "1rem",
-            boxShadow: "none",
-            "&:hover": {
-              backgroundColor: "#444",
+        <Box display="flex" justifyContent="center" width="100%">
+          <Button
+            onClick={() => setIsFormOpen(true)}
+            startIcon={<Add />}
+            variant="contained"
+            sx={{
+              width: "fit-content",
+              minWidth: 0,
+              borderRadius: "24px",
+              backgroundColor: "#333",
+              color: "white",
+              px: 2.5,
+              py: 1,
+              textTransform: "none",
+              fontSize: "1rem",
               boxShadow: "none",
-            },
-          }}
-        >
-          Create a post...
-        </Button>
+              "&:hover": {
+                backgroundColor: "#444",
+                boxShadow: "none",
+              },
+            }}
+          >
+            Create a post...
+          </Button>
+        </Box>
       )}
 
       {/* Expanded Create Post Form */}

@@ -1,10 +1,12 @@
+import React, { useState, useEffect } from "react";
+import { Navigate } from "react-router-dom";
+
 import HomePage from "../pages/home";
 import Login from "../pages/logIn";
 import Signup from "../pages/signUp";
 import Profile from "../pages/profile";
 import CategoryTabs from "../pages/community";
 import PostWithAllComments from "../pages/postWithAllComments";
-import { SocketProvider } from "../context/SocketContext";
 import Notifications from "../pages/notifcPage";
 import Messages from "../pages/messages";
 import Conversation from "../pages/conversation";
@@ -14,17 +16,43 @@ import AdminDashboard from "../pages/adminDashboard";
 import BannedAppeal from "../pages/BannedAppeal";
 import MatchPage from "../pages/MatchPage";
 import VideoCall from "../pages/VideoCall";
-import React from "react";
+
+// Protect routes that require an account.
+function ProtectedRoute({ children }) {
+  const [isAuthenticated, setIsAuthenticated] = useState(
+    () => !!localStorage.getItem("token"),
+  );
+
+  useEffect(() => {
+    const checkAuth = () => {
+      setIsAuthenticated(!!localStorage.getItem("token"));
+    };
+
+    window.addEventListener("auth:login", checkAuth);
+    window.addEventListener("auth:logout", checkAuth);
+
+    return () => {
+      window.removeEventListener("auth:login", checkAuth);
+      window.removeEventListener("auth:logout", checkAuth);
+    };
+  }, []);
+
+  if (!isAuthenticated) {
+    return <Navigate to="/login" replace />;
+  }
+
+  return children;
+}
 
 const routes = [
+  // Public routes
   {
     path: "/",
     element: <HomePage />,
   },
   {
     path: "/match",
-    element: <MatchPage />
-    ,
+    element: <MatchPage />,
   },
   {
     path: "/login",
@@ -34,49 +62,95 @@ const routes = [
     path: "/signup",
     element: <Signup />,
   },
+
+  // Protected routes
   {
-    path: "/profile/:userId",
-    element: <Profile />,
+    path: "/profile/:username",
+    element: (
+      <ProtectedRoute>
+        <Profile />
+      </ProtectedRoute>
+    ),
   },
   {
     path: "/community",
-    element: <CategoryTabs />,
+    element: (
+      <ProtectedRoute>
+        <CategoryTabs />
+      </ProtectedRoute>
+    ),
   },
   {
     path: "/post/:postId/comments",
-    element: <PostWithAllComments />,
+    element: (
+      <ProtectedRoute>
+        <PostWithAllComments />
+      </ProtectedRoute>
+    ),
   },
   {
     path: "/notifications",
-    element: <Notifications />,
+    element: (
+      <ProtectedRoute>
+        <Notifications />
+      </ProtectedRoute>
+    ),
   },
   {
     path: "/messages",
-    element: <Messages />,
+    element: (
+      <ProtectedRoute>
+        <Messages />
+      </ProtectedRoute>
+    ),
   },
   {
-    path: "/messages/:conversationId",
-    element: <Conversation />,
+    path: "/messages/:publicId",
+    element: (
+      <ProtectedRoute>
+        <Conversation />
+      </ProtectedRoute>
+    ),
   },
   {
     path: "/blocked-users",
-    element: <BlockedUsers />,
+    element: (
+      <ProtectedRoute>
+        <BlockedUsers />
+      </ProtectedRoute>
+    ),
   },
   {
     path: "/settings",
-    element: <Settings />,
+    element: (
+      <ProtectedRoute>
+        <Settings />
+      </ProtectedRoute>
+    ),
   },
   {
     path: "/admin",
-    element: <AdminDashboard />,
+    element: (
+      <ProtectedRoute>
+        <AdminDashboard />
+      </ProtectedRoute>
+    ),
   },
   {
     path: "/banned",
-    element: <BannedAppeal />,
+    element: (
+      <ProtectedRoute>
+        <BannedAppeal />
+      </ProtectedRoute>
+    ),
   },
   {
     path: "/video-call/:callId",
-    element: <VideoCall />,
+    element: (
+      <ProtectedRoute>
+        <VideoCall />
+      </ProtectedRoute>
+    ),
   },
 ];
 

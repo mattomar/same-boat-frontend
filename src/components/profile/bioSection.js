@@ -3,8 +3,8 @@ import React from "react";
 
 
 const BioSection = ({ bio }) => (
-  <Typography variant="body2" mt={2} color="text.secondary" align="center">
-    {bio || "No bio available."}
+  <Typography variant="body2" mt={2} color="white" align="center">
+    {bio || ""}
   </Typography>
 );
 

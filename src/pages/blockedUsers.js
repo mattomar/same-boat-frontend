@@ -74,10 +74,19 @@ const BlockedUsers = () => {
 
   return (
     <>
-      <Header />
 
-      <Container maxWidth="md" sx={{ mt: 4, color: "white" }}>
-        <Typography variant="h4" fontWeight="bold" mb={1}>
+      <Container
+        maxWidth="md"
+        sx={{
+          mt: 4,
+          p: 4,
+          backgroundColor: "#0e0e2c",
+          border: "1px solid rgba(255,255,255,0.1)",
+          borderRadius: 4,
+          boxShadow: "0 4px 20px rgba(0,0,0,0.4)",
+          color: "white",
+        }}
+      >        <Typography variant="h4" fontWeight="bold" mb={1}>
           Blocked Users
         </Typography>
 
@@ -129,7 +138,16 @@ const BlockedUsers = () => {
                     <ListItemText
                       primary={user.username}
                       secondary={`@${user.username}`}
-                      primaryTypographyProps={{ color: "white" }}
+                      primaryTypographyProps={{
+                        color: "white",
+                        sx: {
+                          cursor: "pointer",
+                          "&:hover": {
+                            color: "#00bcd4",
+                          },
+                        },
+                        onClick: () => navigate(`/profile/${user.username}`),
+                      }}
                       secondaryTypographyProps={{ color: "gray" }}
                     />
                   </ListItem>

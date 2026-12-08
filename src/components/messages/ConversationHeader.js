@@ -77,7 +77,6 @@ const handleVideoCall = async () => {
       await cancelVideoCall(outgoingCall.id);
 
       setOutgoingCall(null);
-      setAcceptedCall(null);
       setCalling(false);
     } catch (error) {
       console.error("Cancel call error:", error);
@@ -115,9 +114,18 @@ const handleVideoCall = async () => {
         &larr; Back
       </Button>
 
-      <Avatar src={otherUser?.avatarUrl || undefined}>
-        {otherUser ? displayName(otherUser)[0] : ""}
-      </Avatar>
+      <Avatar
+        src={otherUser?.avatarUrl}
+        alt={displayName(otherUser)}
+        onClick={() => {
+          if (otherUser?.id) {
+            navigate(`/profile/${otherUser.username}`);
+          }
+        }}
+        sx={{
+          cursor: "pointer",
+        }}
+      />
 
       <Box sx={{ flex: 1, minWidth: 0 }}>
         <Typography variant="subtitle1" sx={{ lineHeight: 1.2 }}>

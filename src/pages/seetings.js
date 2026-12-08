@@ -18,23 +18,30 @@ const Settings = () => {
 
   return (
     <>
-      <Header />
 
-      <Container maxWidth="md" sx={{ mt: 4, color: "white" }}>
+      <Container
+        maxWidth="md"
+        sx={{
+          mt: 4,
+          p: 4,
+          backgroundColor: "#0e0e2c",
+          border: "1px solid rgba(255,255,255,0.1)",
+          borderRadius: 4,
+          boxShadow: "0 4px 20px rgba(0,0,0,0.4)",
+          color: "white",
+        }}
+      >
+        {" "}
         <Typography variant="h4" fontWeight="bold" mb={1}>
           Settings
         </Typography>
-
         <Typography color="gray" mb={3}>
           Manage your account and preferences.
         </Typography>
-
         <Divider sx={{ borderColor: "#555", mb: 3 }} />
-
         <Typography variant="h6" fontWeight="bold" mb={1}>
           Privacy
         </Typography>
-
         <List disablePadding>
           <ListItemButton
             onClick={() => navigate("/blocked-users")}

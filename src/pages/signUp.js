@@ -23,7 +23,7 @@ const Signup = () => {
   return (
     <Container maxWidth="sm">
       <Box mt={10}>
-        <Typography variant="h4" align="center" gutterBottom>
+        <Typography variant="h4" align="center" gutterBottom color="#fff">
           Create an Account
         </Typography>
         <AuthForm type="signup" onSubmit={handleSignup} error={error} />

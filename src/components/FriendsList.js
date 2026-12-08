@@ -74,10 +74,10 @@ const FriendsList = ({ userId }) => {
     };
   }, [userId]);
 
-  const handleFriendClick = (friendId) => {
-    setDialogOpen(false);
-    navigate(`/profile/${friendId}`);
-  };
+const handleFriendClick = (username) => {
+  setDialogOpen(false);
+  navigate(`/profile/${username}`);
+};
 
   const visibleFriends = friends.slice(0, 3);
 
@@ -116,7 +116,7 @@ const FriendsList = ({ userId }) => {
           {visibleFriends.map((friend) => (
             <Button
               key={friend.id}
-              onClick={() => handleFriendClick(friend.id)}
+              onClick={() => handleFriendClick(friend.username)}
               sx={{
                 display: "flex",
                 flexDirection: "column",
@@ -207,7 +207,7 @@ const FriendsList = ({ userId }) => {
               <React.Fragment key={friend.id}>
                 <ListItem
                   component="button"
-                  onClick={() => handleFriendClick(friend.id)}
+                  onClick={() => handleFriendClick(friend.username)}
                   sx={{
                     width: "100%",
                     border: 0,

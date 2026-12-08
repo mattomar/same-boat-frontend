@@ -7,7 +7,6 @@ import React from 'react';
 function Header() {
   return (
     <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', p: 2 }}>
-      <NeonLogo />
       <Navbar />
     </Box>
   );

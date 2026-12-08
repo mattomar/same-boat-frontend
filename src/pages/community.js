@@ -35,7 +35,6 @@ useEffect(() => {
 
   return (
     <>
-      <Header />
 
       {categoryStatus !== "succeeded" ? (
         <Box

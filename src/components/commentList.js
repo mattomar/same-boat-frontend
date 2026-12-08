@@ -38,17 +38,12 @@ const reportReasons = [
   "Other",
 ];
 
-const CommentList = ({
-  comments = [],
-  postId,
-  postOwnerId,
-  onDeleteComment,
-}) => {
+const CommentList = ({ comments = [], postId, postOwnerId, onDeleteComment }) => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const location = useLocation();
 
-  const userProfiles = useSelector((state) => state.user.profiles);
+  const userProfiles = useSelector((state) => state.user.profiles || {});
 
   const currentUserId = localStorage.getItem("userId");
   const targetCommentId = location.state?.commentId;
@@ -63,7 +58,6 @@ const CommentList = ({
 
   const [expandedReplies, setExpandedReplies] = useState({});
 
-  // Report comment state
   const [reportOpen, setReportOpen] = useState(false);
   const [reportReason, setReportReason] = useState("");
   const [reportDetails, setReportDetails] = useState("");
@@ -71,25 +65,37 @@ const CommentList = ({
   const [reportError, setReportError] = useState("");
   const [reportSuccess, setReportSuccess] = useState("");
 
-  // Flatten nested comments to fetch every author's profile.
-  const flattenComments = (commentList) => {
+  // Get username from included backend data or cached profile.
+  const getUsername = (comment) => {
+    return (
+      comment?.user?.username ||
+      userProfiles[comment?.userId]?.username ||
+      "Unknown User"
+    );
+  };
+
+  // Flatten nested comments.
+  const flattenComments = (commentList = []) => {
     return commentList.flatMap((comment) => [
       comment,
       ...flattenComments(comment.replies || []),
     ]);
   };
 
+  // Fetch profiles for comment authors.
   useEffect(() => {
     const allComments = flattenComments(comments);
 
     allComments.forEach((comment) => {
-      if (comment.userId && !userProfiles[comment.userId]) {
-        dispatch(fetchUserProfile(comment.userId));
+      const username = comment.user?.username;
+
+      if (username && !userProfiles[username]) {
+        dispatch(fetchUserProfile(username));
       }
     });
   }, [comments, userProfiles, dispatch]);
 
-  // Find the original comment containing the target and expand its replies.
+  // Find and expand the root comment containing the target.
   useEffect(() => {
     if (!targetCommentId || comments.length === 0) return;
 
@@ -119,7 +125,7 @@ const CommentList = ({
     }
   }, [targetCommentId, comments]);
 
-  // Scroll to and highlight the selected comment after it renders.
+  // Scroll to and highlight the selected comment.
   useEffect(() => {
     if (!targetCommentId || comments.length === 0) return;
 
@@ -137,35 +143,29 @@ const CommentList = ({
       target.style.borderRadius = "8px";
       target.style.transition = "background-color 0.5s ease";
 
-      const highlightTimer = setTimeout(() => {
+      setTimeout(() => {
         target.style.backgroundColor = "transparent";
       }, 2500);
-
-      target.dataset.highlightTimer = highlightTimer;
     }, 500);
 
     return () => clearTimeout(timer);
   }, [targetCommentId, comments, expandedReplies]);
 
-  // Get username from profile or included backend user data.
-  const getUsername = (comment) => {
-    return (
-      userProfiles[comment.userId]?.username ||
-      comment.user?.username ||
-      "Unknown User"
-    );
-  };
+  // Navigate to a user's username-based profile.
+  const openProfile = (username) => {
+    if (!username || username === "Unknown User") return;
 
-  // Navigate to a user's profile.
-  const openProfile = (userId) => {
-    navigate(`/profile/${userId}`);
+    navigate(`/profile/${username}`);
   };
 
   // Render avatar.
   const renderAvatar = (comment, size = 32) => {
-    const userProfile = userProfiles[comment.userId];
-    const avatarUrl = userProfile?.profile?.avatarUrl?.trim();
     const username = getUsername(comment);
+
+    const userProfile =
+      userProfiles[username] || userProfiles[comment.userId] || comment.user;
+
+    const avatarUrl = userProfile?.profile?.avatarUrl?.trim();
 
     return (
       <Avatar
@@ -176,14 +176,14 @@ const CommentList = ({
           cursor: "pointer",
           flexShrink: 0,
         }}
-        onClick={() => openProfile(comment.userId)}
+        onClick={() => openProfile(username)}
       >
         {!avatarUrl && username.charAt(0).toUpperCase()}
       </Avatar>
     );
   };
 
-  // Check comment deletion permissions.
+  // Check deletion permissions.
   const canDeleteComment = (comment) => {
     return (
       Boolean(currentUserId) &&
@@ -192,14 +192,14 @@ const CommentList = ({
     );
   };
 
-  // A user cannot report their own comment.
+  // Users cannot report their own comments.
   const canReportComment = (comment) => {
     return (
       Boolean(currentUserId) && String(currentUserId) !== String(comment.userId)
     );
   };
 
-  // Show the menu if the user can delete or report the comment.
+  // Render comment options.
   const renderCommentMenu = (comment) => {
     if (!canDeleteComment(comment) && !canReportComment(comment)) {
       return null;
@@ -232,7 +232,7 @@ const CommentList = ({
     handleCloseMenu();
   };
 
-  // Open the report dialog for the selected comment.
+  // Open report dialog.
   const handleOpenReport = () => {
     setMenuAnchor(null);
     setReportReason("");
@@ -241,7 +241,7 @@ const CommentList = ({
     setReportOpen(true);
   };
 
-  // Submit comment report.
+  // Submit report.
   const handleReportComment = async () => {
     if (!selectedComment || !reportReason) {
       setReportError("Please select a reason for reporting this comment.");
@@ -287,7 +287,7 @@ const CommentList = ({
     }
   };
 
-  // Open reply input and automatically mention the parent author.
+  // Open reply input and mention the parent author.
   const handleReplyClick = (comment) => {
     const username = getUsername(comment);
 
@@ -309,7 +309,7 @@ const CommentList = ({
     setReplyError("");
   };
 
-  // Submit a reply to ANY comment.
+  // Submit a reply.
   const handleSubmitReply = async (parentCommentId) => {
     const content = replyContent.trim();
 
@@ -347,8 +347,9 @@ const CommentList = ({
     }
   };
 
-  // Render @mentions as blue clickable usernames.
-  const renderCommentContent = (content, parentComment = null) => {
+  // Render clickable username mentions.
+  // Render @mentions as clickable usernames.
+  const renderCommentContent = (content) => {
     const parts = content.split(/(@[A-Za-z0-9_.-]+)/g);
 
     return parts.map((part, index) => {
@@ -357,38 +358,22 @@ const CommentList = ({
       }
 
       const mentionedUsername = part.slice(1);
-      let mentionedUserId = null;
-
-      if (
-        parentComment &&
-        getUsername(parentComment).toLowerCase() ===
-          mentionedUsername.toLowerCase()
-      ) {
-        mentionedUserId = parentComment.userId;
-      } else {
-        const matchingProfile = Object.entries(userProfiles).find(
-          ([userId, profile]) =>
-            profile?.username?.toLowerCase() ===
-            mentionedUsername.toLowerCase(),
-        );
-
-        if (matchingProfile) {
-          mentionedUserId = matchingProfile[0];
-        }
-      }
 
       return (
         <Typography
           key={index}
           component="span"
-          onClick={
-            mentionedUserId ? () => openProfile(mentionedUserId) : undefined
-          }
+          onClick={() => openProfile(mentionedUsername)}
           sx={{
+            fontSize: "inherit",
+            fontFamily: "inherit",
+            lineHeight: "inherit",
             color: "primary.main",
             fontWeight: 600,
-            cursor: mentionedUserId ? "pointer" : "default",
-            "&:hover": mentionedUserId ? { textDecoration: "underline" } : {},
+            cursor: "pointer",
+            "&:hover": {
+              textDecoration: "underline",
+            },
           }}
         >
           {part}
@@ -425,7 +410,7 @@ const CommentList = ({
                 fontWeight={700}
                 fontSize="0.875rem"
                 sx={{ cursor: "pointer" }}
-                onClick={() => openProfile(comment.userId)}
+                onClick={() => openProfile(username)}
               >
                 {username}
               </Typography>
@@ -443,7 +428,6 @@ const CommentList = ({
               {renderCommentContent(comment.content, parentComment)}
             </Typography>
 
-            {/* Reply text */}
             <Typography
               component="span"
               onClick={() => handleReplyClick(comment)}
@@ -463,7 +447,6 @@ const CommentList = ({
               Reply
             </Typography>
 
-            {/* Reply input */}
             {isReplying && (
               <Box mt={1}>
                 <TextField
@@ -528,7 +511,7 @@ const CommentList = ({
     );
   };
 
-  // Collect all descendants of an original comment in display order.
+  // Collect all replies recursively.
   const getAllReplies = (comment) => {
     const result = [];
 
@@ -544,7 +527,7 @@ const CommentList = ({
     return result;
   };
 
-  // Toggle replies for an original comment.
+  // Toggle replies.
   const toggleReplies = (commentId) => {
     setExpandedReplies((prev) => ({
       ...prev,
@@ -552,7 +535,7 @@ const CommentList = ({
     }));
   };
 
-  // Render replies in a flat visual list, preserving their actual parents.
+  // Render replies in a flat visual list.
   const renderAllReplies = (rootComment) => {
     const allReplies = getAllReplies(rootComment);
     const isExpanded = Boolean(expandedReplies[rootComment.id]);
@@ -623,7 +606,6 @@ const CommentList = ({
           <Box key={comment.id} mb={2}>
             {renderComment(comment)}
 
-            {/* All nested replies share the same visual level */}
             {comment.replies?.length > 0 && (
               <Box
                 mt={1}
@@ -643,7 +625,6 @@ const CommentList = ({
         ))
       )}
 
-      {/* Comment options menu */}
       <Menu
         anchorEl={menuAnchor}
         open={Boolean(menuAnchor)}
@@ -664,7 +645,6 @@ const CommentList = ({
         )}
       </Menu>
 
-      {/* Report Comment Dialog */}
       <Dialog
         open={reportOpen}
         onClose={() => {
@@ -741,6 +721,6 @@ const CommentList = ({
       </Dialog>
     </Box>
   );
-};
+};;
 
 export default CommentList;

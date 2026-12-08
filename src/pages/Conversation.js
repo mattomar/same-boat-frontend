@@ -301,6 +301,8 @@ const Conversation = () => {
           borderRadius: 4,
           boxShadow: "0 4px 20px rgba(0, 0, 0, 0.3)",
           overflow: "hidden",
+          position: "relative",
+          zIndex: 1,
         }}
       >
         <ConversationHeader

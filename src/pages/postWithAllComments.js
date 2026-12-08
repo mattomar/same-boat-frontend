@@ -39,24 +39,20 @@ const PostWithAllComments = () => {
     return <Typography>Post not found</Typography>;
   }
 
-  return (
-    <>
-      <Header />
-
-      <Paper
-        elevation={3}
-        sx={{
-          p: 2,
-          borderRadius: "16px",
-          mx: "auto",
-          maxWidth: "1000px",
-          mt: 2,
-        }}
-      >
-        <PostCard post={post} showAllComments={true} />
-      </Paper>
-    </>
-  );
+return (
+  <Box
+    sx={{
+      width: "100%",
+      maxWidth: 750,
+      mx: "auto",
+      px: { xs: 1.5, sm: 2 },
+      py: 3,
+    }}
+  >
+    <PostCard post={post} showAllComments={true} />
+  </Box>
+  
+);
 };
 
 export default PostWithAllComments;

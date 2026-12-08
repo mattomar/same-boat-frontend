@@ -1,4 +1,4 @@
-import { BrowserRouter as Router, useRoutes } from "react-router-dom";
+import { BrowserRouter as Router, useLocation, useRoutes } from "react-router-dom";
 import routes from "./routes/routes";
 import "./styles/App.css";
 import { ThemeProvider } from "@mui/material/styles";
@@ -14,9 +14,23 @@ import IncomingCallNotification from "./components/IncomingCallNotification";
 import backgroundVideo from "./assets/bg1.mp4";
 import Header from "./components/header";
 
+
+
+
 function AppRoutes() {
+  const location = useLocation();
   const element = useRoutes(routes);
-  return element;
+
+const isMatchingRoom = location.pathname === "/match";
+const isVideoCallRoom = location.pathname.startsWith("/video-call");
+
+
+  return (
+    <>
+      {!isMatchingRoom && !isVideoCallRoom && <Header />}
+      {element}
+    </>
+  );
 }
 
 function App() {
@@ -29,8 +43,6 @@ function App() {
           </video>
 
           <div className="app-content">
-            <Header />
-
             <SocketProvider>
               <IncomingCallNotification />
               <AppRoutes />
@@ -41,5 +53,6 @@ function App() {
     </Provider>
   );
 }
+
 
 export default App;

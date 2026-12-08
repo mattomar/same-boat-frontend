@@ -3,30 +3,30 @@ import { Box, Link, ClickAwayListener, Badge, Button } from "@mui/material";
 import { Link as RouterLink, useNavigate, useLocation } from "react-router-dom";
 
 import UserSearch from "../components/userSearch";
-import { disconnectDmSocket } from "../utils/dmSocket";
+import Logo from "../assets/logo.png";
 import { getUnreadNotificationCount, getConversations } from "../utils/api";
 import { logoutUser } from "../utils/auth";
 
 const API_URL = "http://localhost:3079/api";
 
-const neonStyle = {
-  fontSize: "0.9rem",
-  filter: `
-    brightness(1.2)
-    contrast(1.1)
-    drop-shadow(0 0 4px #ffffff)
-    drop-shadow(0 0 8px #ffffff)
-    drop-shadow(0 0 16px #ffffff)
+const navLinkStyle = {
+  fontSize: "1rem",
+  fontWeight: 500,
+  color: "#fff",
+  whiteSpace: "nowrap",
+  textShadow: `
+    0 0 2px rgba(255,255,255,0.8),
+    0 0 6px rgba(255,255,255,0.45),
+    0 0 12px rgba(255,255,255,0.2)
   `,
-  transition: "transform 0.3s ease, filter 0.3s ease",
+  transition: "all 0.25s ease",
   "&:hover": {
-    transform: "scale(1.05)",
-    filter: `
-      brightness(1.4)
-      contrast(1.2)
-      drop-shadow(0 0 6px #ffffff)
-      drop-shadow(0 0 12px #ffffff)
-      drop-shadow(0 0 24px #ffffff)
+    color: "#baffd0",
+    transform: "translateY(-1px)",
+    textShadow: `
+      0 0 3px #baffd0,
+      0 0 8px rgba(79,188,144,0.8),
+      0 0 16px rgba(79,188,144,0.5)
     `,
   },
 };
@@ -42,11 +42,9 @@ function Navbar() {
   const location = useLocation();
 
   useEffect(() => {
-    const token = localStorage.getItem("token");
-    setIsLoggedIn(!!token);
+    setIsLoggedIn(!!localStorage.getItem("token"));
   }, [location.pathname]);
 
-  // CHECK WHETHER THE CURRENT USER IS AN ADMIN
   useEffect(() => {
     if (!isLoggedIn) {
       setIsAdmin(false);
@@ -58,22 +56,14 @@ function Navbar() {
     const checkAdmin = async () => {
       try {
         const token = localStorage.getItem("token");
-
         const response = await fetch(`${API_URL}/admin/overview`, {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
+          headers: { Authorization: `Bearer ${token}` },
         });
 
-        if (active) {
-          setIsAdmin(response.ok);
-        }
+        if (active) setIsAdmin(response.ok);
       } catch (err) {
         console.error("Failed to verify admin access:", err);
-
-        if (active) {
-          setIsAdmin(false);
-        }
+        if (active) setIsAdmin(false);
       }
     };
 
@@ -84,7 +74,6 @@ function Navbar() {
     };
   }, [isLoggedIn]);
 
-  // FETCH UNREAD MESSAGE COUNT
   useEffect(() => {
     if (!isLoggedIn) {
       setUnreadMessages(0);
@@ -96,21 +85,17 @@ function Navbar() {
     const fetchUnreadMessages = async () => {
       try {
         const conversations = await getConversations();
-
         const count = conversations.filter(
           (c) => (c.unreadCount || 0) > 0,
         ).length;
 
-        if (active) {
-          setUnreadMessages(count);
-        }
+        if (active) setUnreadMessages(count);
       } catch (err) {
         console.error("Failed to fetch unread messages:", err);
       }
     };
 
     fetchUnreadMessages();
-
     window.addEventListener("dm:unread-updated", fetchUnreadMessages);
 
     const interval = setInterval(fetchUnreadMessages, 15000);
@@ -122,7 +107,6 @@ function Navbar() {
     };
   }, [isLoggedIn, location.pathname]);
 
-  // FETCH UNREAD NOTIFICATION COUNT
   useEffect(() => {
     if (!isLoggedIn) {
       setUnreadNotifications(0);
@@ -134,18 +118,16 @@ function Navbar() {
     const fetchNotifications = async () => {
       try {
         const count = await getUnreadNotificationCount();
-
-        if (active) {
-          setUnreadNotifications(count);
-        }
+        if (active) setUnreadNotifications(count);
       } catch (err) {
-        console.error("Failed to fetch unread notifications:", err);
+        console.error("Failed to fetch notifications:", err);
       }
     };
 
     fetchNotifications();
-
     const interval = setInterval(fetchNotifications, 15000);
+    console.log("Stored username:", localStorage.getItem("username"));
+    console.log("Stored userId:", localStorage.getItem("userId"));
 
     return () => {
       active = false;
@@ -169,223 +151,298 @@ function Navbar() {
     };
   }, []);
 
-const handleLogout = () => {
-  logoutUser();
-};
+  const handleLogout = () => {
+    logoutUser();
+  };
+
+  const badgeStyle = {
+    "& .MuiBadge-badge": {
+      fontWeight: 700,
+      fontSize: "0.7rem",
+      minWidth: 18,
+      height: 18,
+      boxShadow: "0 0 8px rgba(255,80,100,0.65)",
+    },
+  };
+
+  const glassButtonStyle = {
+    color: "#fff",
+    borderColor: "rgba(255,255,255,0.35)",
+    textTransform: "none",
+    borderRadius: 2,
+    textShadow: "0 0 5px rgba(255,255,255,0.6)",
+    boxShadow: "0 0 8px rgba(255,255,255,0.12)",
+    transition: "all 0.25s ease",
+    "&:hover": {
+      borderColor: "#baffd0",
+      color: "#baffd0",
+      backgroundColor: "rgba(79,188,144,0.08)",
+      boxShadow: "0 0 10px rgba(79,188,144,0.4)",
+      textShadow: "0 0 8px rgba(79,188,144,0.8)",
+    },
+  };
 
   return (
     <Box
       sx={{
-        display: "flex",
-        justifyContent: "flex-end",
-        alignItems: "center",
-        flexWrap: "wrap",
-        backgroundColor: "transparent",
-        padding: "10px 0",
-        width: "100%",
+        position: "relative",
+        zIndex: 2000,
+
+        width: "calc(100% - 40px)",
+        maxWidth: "1500px",
+        mx: "auto",
+        mt: 2,
+        px: { xs: 2, md: 3 },
+        py: 0,
         boxSizing: "border-box",
-        gap: "20px",
+
+        display: "grid",
+        gridTemplateColumns: {
+          xs: "1fr",
+          md: "minmax(0, 1fr) auto minmax(0, 1fr)",
+        },
+        alignItems: "center",
+        gap: 2,
+
+        background: "rgba(15, 15, 30, 0.32)",
+        backdropFilter: "blur(16px)",
+        WebkitBackdropFilter: "blur(16px)",
+        border: "1px solid rgba(255,255,255,0.10)",
+        borderRadius: "20px",
+        boxShadow: `
+          0 8px 32px rgba(0,0,0,0.12),
+          0 0 12px rgba(255,255,255,0.06)
+        `,
       }}
     >
-      <Link
+      {/* LEFT NAVIGATION */}
+      <Box
+        sx={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: { xs: "center", md: "flex-start" },
+          flexWrap: "wrap",
+          gap: { xs: 2, md: 2.5 },
+          minWidth: 0,
+          gridColumn: { xs: "1", md: "1" },
+          gridRow: { xs: "2", md: "1" },
+        }}
+      >
+        <Link component={RouterLink} to="/" underline="none" sx={navLinkStyle}>
+          Home
+        </Link>
+
+        {isLoggedIn && (
+          <Link
+            component={RouterLink}
+            to="/community"
+            underline="none"
+            sx={navLinkStyle}
+          >
+            Community
+          </Link>
+        )}
+        {isLoggedIn && (
+          <>
+            <Link
+              component={RouterLink}
+              to={`/profile/${localStorage.getItem("username")}`}
+              underline="none"
+              sx={navLinkStyle}
+            >
+              My Profile
+            </Link>
+
+            <ClickAwayListener onClickAway={() => setOpenSearch(false)}>
+              <Box sx={{ position: "relative" }}>
+                <Link
+                  underline="none"
+                  sx={{ ...navLinkStyle, cursor: "pointer" }}
+                  onClick={() => setOpenSearch((prev) => !prev)}
+                >
+                  Search
+                </Link>
+
+                {openSearch && (
+                  <Box
+                    sx={{
+                      position: "absolute",
+                      top: "35px",
+                      left: 0,
+                      backgroundColor: "rgba(15,15,25,0.96)",
+                      backdropFilter: "blur(16px)",
+                      color: "#fff",
+                      padding: 2,
+                      border: "1px solid rgba(255,255,255,0.15)",
+                      borderRadius: 2,
+                      width: 300,
+                      zIndex: 999,
+                      boxShadow: "0 0 18px rgba(255,255,255,0.12)",
+                      "& input": {
+                        color: "#fff",
+                        backgroundColor: "#222",
+                      },
+                      "& input::placeholder": {
+                        color: "#aaa",
+                        opacity: 1,
+                      },
+                      "& label": {
+                        color: "#ccc",
+                      },
+                      "& .MuiOutlinedInput-root": {
+                        color: "#fff",
+                        backgroundColor: "#222",
+                        "& fieldset": { borderColor: "#666" },
+                        "&:hover fieldset": { borderColor: "#fff" },
+                        "&.Mui-focused fieldset": { borderColor: "#baffd0" },
+                      },
+                      "& .MuiTypography-root": {
+                        color: "#fff",
+                        textShadow: "0 0 5px rgba(255,255,255,0.4)",
+                      },
+                      "& a": { color: "#fff" },
+                      "& button": { color: "#fff" },
+                    }}
+                  >
+                    <UserSearch onClose={() => setOpenSearch(false)} />
+                  </Box>
+                )}
+              </Box>
+            </ClickAwayListener>
+          </>
+        )}
+      </Box>
+
+      {/* CENTER LOGO */}
+      <Box
         component={RouterLink}
         to="/"
-        underline="none"
-        color="white"
-        sx={neonStyle}
+        sx={{
+          display: "flex",
+          justifyContent: "center",
+          alignItems: "center",
+          textDecoration: "none",
+          gridColumn: { xs: "1", md: "2" },
+          gridRow: { xs: "1", md: "1" },
+        }}
       >
-        Home
-      </Link>
+        <Box
+          component="img"
+          src={Logo}
+          alt="Same Boat"
+          sx={{
+            width: 160,
+            height: 90,
+            objectFit: "contain",
+            objectPosition: "center",
+            display: "block",
+            filter: `
+    drop-shadow(0 0 3px rgba(255,255,255,0.8))
+    drop-shadow(0 0 8px rgba(255,255,255,0.5))
+    drop-shadow(0 0 16px rgba(255,255,255,0.25))
+  `,
+            transition: "transform 0.3s ease, filter 0.3s ease",
+            "&:hover": {
+              transform: "scale(1.04)",
+              filter: `
+      drop-shadow(0 0 4px rgba(255,255,255,0.9))
+      drop-shadow(0 0 11px rgba(255,255,255,0.65))
+      drop-shadow(0 0 22px rgba(79,188,144,0.45))
+    `,
+            },
+          }}
+        />
+      </Box>
 
-      <Link
-        component={RouterLink}
-        to="/community"
-        underline="none"
-        color="white"
-        sx={neonStyle}
+      {/* RIGHT NAVIGATION */}
+      <Box
+        sx={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: { xs: "center", md: "flex-end" },
+          flexWrap: "wrap",
+          gap: { xs: 2, md: 2.5 },
+          minWidth: 0,
+          gridColumn: { xs: "1", md: "3" },
+          gridRow: { xs: "3", md: "1" },
+        }}
       >
-        Commuinity
-      </Link>
-
-      {!isLoggedIn && (
-        <Link
-          component={RouterLink}
-          to="/login"
-          underline="none"
-          color="white"
-          sx={neonStyle}
-        >
-          Login
-        </Link>
-      )}
-
-      {isLoggedIn && (
-        <>
-          <Link
-            component={RouterLink}
-            to={`/profile/${localStorage.getItem("userId")}`}
-            underline="none"
-            color="white"
-            sx={neonStyle}
-          >
-            My Profile
-          </Link>
-
-          <ClickAwayListener onClickAway={() => setOpenSearch(false)}>
-            <Box sx={{ display: "contents" }}>
-              <Link
-                underline="none"
-                color="white"
-                sx={{ ...neonStyle, cursor: "pointer" }}
-                onClick={() => setOpenSearch((prev) => !prev)}
+        {isLoggedIn && (
+          <>
+            <Link
+              component={RouterLink}
+              to="/notifications"
+              underline="none"
+              sx={navLinkStyle}
+            >
+              <Badge
+                badgeContent={unreadNotifications}
+                color="error"
+                max={99}
+                invisible={unreadNotifications === 0}
+                sx={badgeStyle}
               >
-                Search
-              </Link>
+                Notifications
+              </Badge>
+            </Link>
 
-              {openSearch && (
-                <Box
-                  sx={{
-                    position: "absolute",
-                    top: "60px",
-                    right: "20px",
-                    backgroundColor: "#151515",
-                    color: "#fff",
-                    padding: 2,
-                    border: "1px solid rgba(255,255,255,0.3)",
-                    borderRadius: 2,
-                    width: 300,
-                    zIndex: 999,
-                    boxShadow: "0 0 12px rgba(255,255,255,0.15)",
-                    "& input": {
-                      color: "#fff",
-                      backgroundColor: "#222",
-                    },
-                    "& input::placeholder": {
-                      color: "#aaa",
-                      opacity: 1,
-                    },
-                    "& label": {
-                      color: "#ccc",
-                    },
-                    "& .MuiOutlinedInput-root": {
-                      color: "#fff",
-                      backgroundColor: "#222",
-                      "& fieldset": {
-                        borderColor: "#666",
-                      },
-                      "&:hover fieldset": {
-                        borderColor: "#fff",
-                      },
-                      "&.Mui-focused fieldset": {
-                        borderColor: "#fff",
-                      },
-                    },
-                    "& .MuiTypography-root": {
-                      color: "#fff",
-                    },
-                    "& a": {
-                      color: "#fff",
-                    },
-                    "& button": {
-                      color: "#fff",
-                    },
-                  }}
-                >
-                  <UserSearch onClose={() => setOpenSearch(false)} />
-                </Box>
-              )}
-            </Box>
-          </ClickAwayListener>
+            <Link
+              component={RouterLink}
+              to="/messages"
+              underline="none"
+              sx={navLinkStyle}
+            >
+              <Badge
+                badgeContent={unreadMessages}
+                color="error"
+                max={99}
+                invisible={unreadMessages === 0}
+                sx={badgeStyle}
+              >
+                Messages
+              </Badge>
+            </Link>
 
+            <Link
+              component={RouterLink}
+              to="/settings"
+              underline="none"
+              sx={navLinkStyle}
+            >
+              Settings
+            </Link>
+
+            {isAdmin && (
+              <Button
+                variant="outlined"
+                onClick={() => navigate("/admin")}
+                sx={glassButtonStyle}
+              >
+                Admin
+              </Button>
+            )}
+
+            <Link
+              underline="none"
+              sx={{ ...navLinkStyle, cursor: "pointer" }}
+              onClick={handleLogout}
+            >
+              Logout
+            </Link>
+          </>
+        )}
+
+        {!isLoggedIn && (
           <Link
             component={RouterLink}
-            to="/notifications"
+            to="/login"
             underline="none"
-            color="white"
-            sx={neonStyle}
+            sx={navLinkStyle}
           >
-            <Badge
-              badgeContent={unreadNotifications}
-              color="error"
-              max={99}
-              invisible={unreadNotifications === 0}
-              sx={{
-                "& .MuiBadge-badge": {
-                  fontWeight: 700,
-                  fontSize: "0.7rem",
-                  minWidth: 18,
-                  height: 18,
-                },
-              }}
-            >
-              Notifications
-            </Badge>
+            Login
           </Link>
-
-          <Link
-            component={RouterLink}
-            to="/messages"
-            underline="none"
-            color="white"
-            sx={neonStyle}
-          >
-            <Badge
-              badgeContent={unreadMessages}
-              color="error"
-              max={99}
-              invisible={unreadMessages === 0}
-              sx={{
-                "& .MuiBadge-badge": {
-                  fontWeight: 700,
-                  fontSize: "0.7rem",
-                  minWidth: 18,
-                  height: 18,
-                },
-              }}
-            >
-              Messages
-            </Badge>
-          </Link>
-
-          <Link
-            component={RouterLink}
-            to="/settings"
-            underline="none"
-            color="white"
-            sx={neonStyle}
-          >
-            Settings
-          </Link>
-
-          {isAdmin && (
-            <Button
-              variant="outlined"
-              onClick={() => navigate("/admin")}
-              sx={{
-                color: "#fff",
-                borderColor: "#fff",
-                textTransform: "none",
-                borderRadius: 2,
-                "&:hover": {
-                  borderColor: "#fff",
-                  backgroundColor: "rgba(255,255,255,0.1)",
-                },
-              }}
-            >
-              Admin
-            </Button>
-          )}
-
-          <Link
-            underline="none"
-            color="white"
-            sx={{ ...neonStyle, cursor: "pointer" }}
-            onClick={handleLogout}
-          >
-            Logout
-          </Link>
-        </>
-      )}
+        )}
+      </Box>
     </Box>
   );
 }

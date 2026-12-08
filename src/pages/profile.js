@@ -58,27 +58,75 @@ const reportReasons = [
   "Other",
 ];
 
+const profilePanelSx = {
+  mt: 4,
+  px: 3,
+  py: 4,
+  backgroundColor: "#0e0e2c",
+  border: "1px solid rgba(255, 255, 255, 0.1)",
+  borderRadius: 4,
+  boxShadow: "0 4px 20px rgba(0, 0, 0, 0.4)",
+  color: "white",
+};
+
+const profileActionSx = {
+  height: 42,
+  minWidth: 120,
+  px: 2,
+  borderRadius: 2,
+  border: "1px solid rgba(255,255,255,0.25)",
+  backgroundColor: "rgba(255,255,255,0.06)",
+  color: "#fff",
+  boxShadow: "none",
+  textTransform: "none",
+  fontSize: "0.875rem",
+  fontWeight: 600,
+  whiteSpace: "nowrap",
+  "&:hover": {
+    backgroundColor: "rgba(255,255,255,0.14)",
+    borderColor: "rgba(255,255,255,0.5)",
+    boxShadow: "none",
+  },
+};
+
+const profileActionsGroupSx = {
+  "& .MuiButton-root": {
+    ...profileActionSx,
+  },
+  "& .MuiIconButton-root": {
+    width: 42,
+    height: 42,
+    minWidth: 42,
+    p: 1,
+    borderRadius: 2,
+    border: "1px solid rgba(255,255,255,0.25)",
+    backgroundColor: "rgba(255,255,255,0.06)",
+    color: "#fff",
+    "&:hover": {
+      backgroundColor: "rgba(255,255,255,0.14)",
+      borderColor: "rgba(255,255,255,0.5)",
+    },
+  },
+};
+
 const Profile = () => {
-  const { userId } = useParams();
+  const { username } = useParams();
   const dispatch = useDispatch();
-  const {socket} = useSocket();
+  const { socket } = useSocket();
 
   const currentUserId = localStorage.getItem("userId");
-  const isOwnProfile = Number(currentUserId) === Number(userId);
 
   const [friendStatus, setFriendStatus] = useState("none");
   const [requestId, setRequestId] = useState(null);
   const [categoryList, setCategoryList] = useState([]);
 
-  const [blockStatusLoading, setBlockStatusLoading] = useState(!isOwnProfile);
+const [blockStatusLoading, setBlockStatusLoading] = useState(true);
   const [blockStatusError, setBlockStatusError] = useState(false);
   const [isBlocked, setIsBlocked] = useState(false);
 
-  // Profile options menu
   const [profileMenuAnchor, setProfileMenuAnchor] = useState(null);
   const profileMenuOpen = Boolean(profileMenuAnchor);
 
-  // Report account state
   const [reportOpen, setReportOpen] = useState(false);
   const [reportReason, setReportReason] = useState("");
   const [reportDetails, setReportDetails] = useState("");
@@ -87,14 +135,16 @@ const Profile = () => {
   const [reportSuccess, setReportSuccess] = useState("");
   const [editProfileOpen, setEditProfileOpen] = useState(false);
 
-  // Profile data
-  const userProfile = useSelector((state) => state.user.profiles[userId]);
+  const userProfile = useSelector((state) => state.user.profiles[username]);
+
+  const isOwnProfile =
+    Boolean(userProfile?.id) &&
+    Number(currentUserId) === Number(userProfile.id);
 
   const { loading: profileLoading, error: profileError } = useSelector(
     (state) => state.user,
   );
 
-  // Posts
   const posts = useSelector((state) => state.posts.posts);
   const postsLoading = useSelector((state) => state.posts.loading);
   const postsError = useSelector((state) => state.posts.error);
@@ -107,6 +157,8 @@ const Profile = () => {
     let cancelled = false;
 
     const loadBlockStatus = async () => {
+      if (!userProfile?.id) return;
+
       if (isOwnProfile) {
         setIsBlocked(false);
         setBlockStatusError(false);
@@ -119,7 +171,7 @@ const Profile = () => {
         setBlockStatusError(false);
         setIsBlocked(false);
 
-        const data = await checkBlockStatus(userId);
+        const data = await checkBlockStatus(userProfile.id);
 
         if (cancelled) return;
 
@@ -146,40 +198,38 @@ const Profile = () => {
     return () => {
       cancelled = true;
     };
-  }, [userId, isOwnProfile]);
+  }, [userProfile?.id, isOwnProfile]);
 
   // --------------------------------
   // FETCH PROFILE
   // --------------------------------
 
   useEffect(() => {
-    if (
-      userId &&
-      !blockStatusLoading &&
-      !blockStatusError &&
-      !isBlocked &&
-      !userProfile
-    ) {
-      dispatch(fetchUserProfile(userId));
+    if (username && !userProfile) {
+      dispatch(fetchUserProfile(username));
     }
-  }, [
-    dispatch,
-    userId,
-    userProfile,
-    blockStatusLoading,
-    blockStatusError,
-    isBlocked,
-  ]);
+  }, [dispatch, username, userProfile]);
 
   // --------------------------------
   // FETCH POSTS
   // --------------------------------
 
-  useEffect(() => {
-    if (userId && !blockStatusLoading && !blockStatusError && !isBlocked) {
-      dispatch(fetchPostsByUser(userId));
-    }
-  }, [dispatch, userId, blockStatusLoading, blockStatusError, isBlocked]);
+useEffect(() => {
+  if (
+    userProfile?.id &&
+    !blockStatusLoading &&
+    !blockStatusError &&
+    !isBlocked
+  ) {
+    dispatch(fetchPostsByUser(userProfile.id));
+  }
+}, [
+  dispatch,
+  userProfile?.id,
+  blockStatusLoading,
+  blockStatusError,
+  isBlocked,
+]);
 
   // --------------------------------
   // FETCH CATEGORIES
@@ -228,7 +278,6 @@ const Profile = () => {
       setFriendStatus(status);
       setRequestId(newRequestId);
 
-      // Keep Redux synchronized with the profile status.
       dispatch(
         setReduxFriendStatus({
           userId: userProfile.id,
@@ -251,7 +300,6 @@ const Profile = () => {
   useEffect(() => {
     if (!socket || !userProfile?.id || isOwnProfile) return;
 
-    // Someone sent us a friend request.
     const onFriendRequestReceived = ({ senderUsername, friendRequestId }) => {
       if (senderUsername !== userProfile.username) return;
 
@@ -266,7 +314,6 @@ const Profile = () => {
       );
     };
 
-    // Our friend request was accepted, declined, or friendship removed.
     const onFriendRequestResponded = ({ status, userId: otherUserId }) => {
       if (Number(otherUserId) !== Number(userProfile.id)) return;
 
@@ -348,7 +395,6 @@ const Profile = () => {
   if (blockStatusLoading) {
     return (
       <>
-        <Header />
         <Box display="flex" justifyContent="center" mt={8}>
           <CircularProgress />
         </Box>
@@ -359,7 +405,6 @@ const Profile = () => {
   if (blockStatusError) {
     return (
       <>
-        <Header />
         <Typography color="error" align="center" mt={5}>
           Could not load this profile.
         </Typography>
@@ -370,7 +415,6 @@ const Profile = () => {
   if (isBlocked) {
     return (
       <>
-        <Header />
         <Box textAlign="center" mt={10}>
           <Typography variant="h5" color="white" fontWeight="bold">
             User not found
@@ -386,7 +430,6 @@ const Profile = () => {
   if (profileLoading || !userProfile) {
     return (
       <>
-        <Header />
         <Box display="flex" justifyContent="center" mt={8}>
           <CircularProgress />
         </Box>
@@ -397,7 +440,6 @@ const Profile = () => {
   if (profileError) {
     return (
       <>
-        <Header />
         <Typography color="error" variant="h6" align="center" mt={4}>
           {profileError}
         </Typography>
@@ -411,20 +453,7 @@ const Profile = () => {
 
   return (
     <>
-      <Header />
-
-      <Container
-        maxWidth="md"
-        sx={{
-          mt: 4,
-          px: 3,
-          py: 4,
-          backgroundColor: "rgba(255, 255, 255, 0.05)",
-          borderRadius: 4,
-          backdropFilter: "blur(4px)",
-          boxShadow: "0 4px 6px rgba(0, 0, 0, 0.2)",
-        }}
-      >
+      <Container maxWidth="md" sx={profilePanelSx}>
         {/* Profile Header */}
         <Box
           display="flex"
@@ -443,12 +472,11 @@ const Profile = () => {
               firstName={userProfile.firstName}
               lastName={userProfile.lastName}
               username={userProfile.username}
-              email={userProfile.email}
             />
 
             <BioSection
               sx={{ color: "white" }}
-              bio={userProfile.profile?.bio || "No bio available"}
+              bio={userProfile.profile?.bio || ""}
             />
 
             {isOwnProfile && (
@@ -456,14 +484,8 @@ const Profile = () => {
                 variant="outlined"
                 onClick={() => setEditProfileOpen(true)}
                 sx={{
+                  ...profileActionSx,
                   mt: 2,
-                  color: "white",
-                  borderColor: "rgba(255,255,255,0.4)",
-                  borderRadius: 2,
-                  "&:hover": {
-                    borderColor: "white",
-                    backgroundColor: "rgba(255,255,255,0.08)",
-                  },
                 }}
               >
                 Edit Profile
@@ -478,6 +500,7 @@ const Profile = () => {
                 alignItems="center"
                 gap={1}
                 flexWrap="wrap"
+                sx={profileActionsGroupSx}
               >
                 <FriendButton
                   userId={userProfile.id}
@@ -586,7 +609,7 @@ const Profile = () => {
         {/* Posts Section */}
         <Box mt={4}>
           {isOwnProfile && (
-            <CreatePostForm categories={categoryList} userId={userId} />
+            <CreatePostForm categories={categoryList} userId={userProfile.id} />
           )}
 
           <Typography
@@ -695,6 +718,6 @@ const Profile = () => {
       />
     </>
   );
-};
+};;
 
 export default Profile;

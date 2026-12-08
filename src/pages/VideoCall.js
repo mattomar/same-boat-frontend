@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import {
   Box,
@@ -7,6 +7,7 @@ import {
   Button,
   CircularProgress,
   Avatar,
+  Tooltip,
 } from "@mui/material";
 
 import MicIcon from "@mui/icons-material/Mic";
@@ -20,7 +21,9 @@ import {
   RoomAudioRenderer,
   useTracks,
   useLocalParticipant,
+  useRemoteParticipants,
   useRoomContext,
+  useIsMuted,
   VideoTrack,
 } from "@livekit/components-react";
 
@@ -33,6 +36,235 @@ import {
 } from "../utils/api";
 import { getDmSocket } from "../utils/dmSocket";
 
+// --------------------------------
+// SHARED STYLES
+// --------------------------------
+
+const fullScreen = {
+  position: "fixed",
+  inset: 0,
+  bgcolor: "#0e0e2c",
+  color: "#fff",
+  overflow: "hidden",
+};
+
+const centeredScreen = {
+  ...fullScreen,
+  display: "flex",
+  flexDirection: "column",
+  alignItems: "center",
+  justifyContent: "center",
+  gap: 2,
+  p: 3,
+  textAlign: "center",
+};
+
+const fillVideo = {
+  width: "100%",
+  height: "100%",
+  objectFit: "cover",
+};
+
+// --------------------------------
+// ROUND BUTTON (same size for every control)
+// --------------------------------
+
+const RoundButton = ({
+  title,
+  onClick,
+  off = false,
+  danger = false,
+  disabled,
+  children,
+}) => {
+  let bg = "rgba(255,255,255,0.14)";
+  let hover = "rgba(255,255,255,0.24)";
+  let color = "#fff";
+
+  if (danger) {
+    bg = "#E53945";
+    hover = "#C62828";
+  } else if (off) {
+    bg = "#fff";
+    hover = "#e6e6e6";
+    color = "#0e0e2c";
+  }
+
+  return (
+    <Tooltip title={title} arrow>
+      <span>
+        <IconButton
+          onClick={onClick}
+          disabled={disabled}
+          sx={{
+            width: 56,
+            height: 56,
+            bgcolor: bg,
+            color,
+            "&:hover": { bgcolor: hover },
+            "&.Mui-disabled": { bgcolor: bg, color, opacity: 0.6 },
+          }}
+        >
+          {children}
+        </IconButton>
+      </span>
+    </Tooltip>
+  );
+};
+
+// --------------------------------
+// MUTE BADGE (shows when the other person's mic is off)
+// --------------------------------
+
+const RemoteMuteBadge = ({ participant }) => {
+  const muted = useIsMuted({
+    participant,
+    source: Track.Source.Microphone,
+  });
+
+  if (!muted) return null;
+
+  return (
+    <Box
+      sx={{
+        position: "absolute",
+        left: { xs: 12, sm: 24 },
+        bottom: 36,
+        display: "flex",
+        alignItems: "center",
+        gap: 1,
+        px: 1.5,
+        py: 0.8,
+        borderRadius: 10,
+        bgcolor: "rgba(14,14,44,0.8)",
+        backdropFilter: "blur(8px)",
+        border: "1px solid rgba(229,57,69,0.6)",
+        zIndex: 4,
+      }}
+    >
+      <MicOffIcon sx={{ fontSize: 18, color: "#ff6b75" }} />
+
+      <Typography variant="body2">Muted</Typography>
+    </Box>
+  );
+};
+
+// --------------------------------
+// RINGING SCREEN (caller waits here)
+// --------------------------------
+
+const RingingScreen = ({ cancelling, onCancel }) => {
+  const videoRef = useRef(null);
+  const [previewFailed, setPreviewFailed] = useState(false);
+
+  // Show your own camera while the phone is ringing.
+  useEffect(() => {
+    let stream = null;
+    let stopped = false;
+
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setPreviewFailed(true);
+      return undefined;
+    }
+
+    navigator.mediaDevices
+      .getUserMedia({ video: true })
+      .then((mediaStream) => {
+        if (stopped) {
+          mediaStream.getTracks().forEach((track) => track.stop());
+          return;
+        }
+
+        stream = mediaStream;
+
+        if (videoRef.current) {
+          videoRef.current.srcObject = mediaStream;
+        }
+      })
+      .catch(() => setPreviewFailed(true));
+
+    // Release the camera so LiveKit can use it after the call is accepted.
+    return () => {
+      stopped = true;
+
+      if (stream) {
+        stream.getTracks().forEach((track) => track.stop());
+      }
+    };
+  }, []);
+
+  return (
+    <Box sx={fullScreen}>
+      {!previewFailed && (
+        <video
+          ref={videoRef}
+          autoPlay
+          playsInline
+          muted
+          style={{ ...fillVideo, transform: "scaleX(-1)" }}
+        />
+      )}
+
+      {/* Dark overlay so the text is readable */}
+      <Box
+        sx={{
+          position: "absolute",
+          inset: 0,
+          background:
+            "linear-gradient(rgba(14,14,44,0.55), rgba(14,14,44,0.75))",
+        }}
+      />
+
+      <Box
+        sx={{
+          position: "absolute",
+          inset: 0,
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          justifyContent: "center",
+          gap: 2,
+          textAlign: "center",
+          px: 3,
+        }}
+      >
+        <CircularProgress sx={{ color: "#4fbc90" }} />
+
+        <Typography variant="h4" fontWeight={700}>
+          Calling...
+        </Typography>
+
+        <Typography sx={{ color: "rgba(255,255,255,0.7)" }}>
+          Waiting for the other person to answer
+        </Typography>
+      </Box>
+
+      <Box
+        sx={{
+          position: "absolute",
+          bottom: 32,
+          left: 0,
+          right: 0,
+          display: "flex",
+          justifyContent: "center",
+        }}
+      >
+        <RoundButton
+          title="Cancel call"
+          danger
+          onClick={onCancel}
+          disabled={cancelling}
+        >
+          <CallEndIcon sx={{ fontSize: 28 }} />
+        </RoundButton>
+      </Box>
+    </Box>
+  );
+};
+
+// --------------------------------
+// PAGE
+// --------------------------------
 
 const VideoCall = () => {
   const { callId } = useParams();
@@ -95,7 +327,6 @@ const VideoCall = () => {
         }
       }
     };
-    
 
     const token = localStorage.getItem("token");
 
@@ -152,19 +383,8 @@ const VideoCall = () => {
 
   if (loading) {
     return (
-      <Box
-        sx={{
-          height: "100vh",
-          bgcolor: "#101114",
-          color: "white",
-          display: "flex",
-          flexDirection: "column",
-          justifyContent: "center",
-          alignItems: "center",
-          gap: 2,
-        }}
-      >
-        <CircularProgress sx={{ color: "#3797F0" }} />
+      <Box sx={centeredScreen}>
+        <CircularProgress sx={{ color: "#4fbc90" }} />
         <Typography>Connecting to Same-Boat...</Typography>
       </Box>
     );
@@ -172,21 +392,19 @@ const VideoCall = () => {
 
   if (error) {
     return (
-      <Box
-        sx={{
-          height: "100vh",
-          bgcolor: "#101114",
-          color: "white",
-          display: "flex",
-          flexDirection: "column",
-          justifyContent: "center",
-          alignItems: "center",
-          gap: 2,
-          p: 3,
-        }}
-      >
+      <Box sx={centeredScreen}>
         <Typography variant="h5">{error}</Typography>
-        <Button variant="contained" onClick={() => navigate("/messages")}>
+
+        <Button
+          variant="contained"
+          onClick={() => navigate("/messages")}
+          sx={{
+            bgcolor: "#4fbc90",
+            color: "#0e0e2c",
+            fontWeight: "bold",
+            "&:hover": { bgcolor: "#3fa87e" },
+          }}
+        >
           Back to messages
         </Button>
       </Box>
@@ -195,37 +413,7 @@ const VideoCall = () => {
 
   // Caller waits here until the recipient accepts.
   if (callStatus === "ringing") {
-    return (
-      <Box
-        sx={{
-          height: "100vh",
-          bgcolor: "#101114",
-          color: "white",
-          display: "flex",
-          flexDirection: "column",
-          justifyContent: "center",
-          alignItems: "center",
-          gap: 2,
-        }}
-      >
-        <CircularProgress sx={{ color: "#4fbc90" }} />
-
-        <Typography variant="h5">Calling...</Typography>
-
-        <Typography color="gray">
-          Waiting for the other person to answer
-        </Typography>
-
-        <Button
-          variant="contained"
-          color="error"
-          disabled={cancelling}
-          onClick={handleCancel}
-        >
-          {cancelling ? "Cancelling..." : "Cancel call"}
-        </Button>
-      </Box>
-    );
+    return <RingingScreen cancelling={cancelling} onCancel={handleCancel} />;
   }
 
   if (!callData) return null;
@@ -245,34 +433,70 @@ const VideoCall = () => {
   );
 };
 
+// --------------------------------
+// IN-CALL SCREEN
+// --------------------------------
+
+const Placeholder = ({ text }) => (
+  <Box
+    sx={{
+      width: "100%",
+      height: "100%",
+      display: "flex",
+      flexDirection: "column",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 2,
+      bgcolor: "#1e1e3f",
+    }}
+  >
+    <Avatar sx={{ width: 96, height: 96, bgcolor: "#2c2c55" }}>
+      <VideocamOffIcon sx={{ fontSize: 44, color: "#8a8aa8" }} />
+    </Avatar>
+
+    <Typography sx={{ color: "#aaa" }}>{text}</Typography>
+  </Box>
+);
 
 const CallInterface = ({ callId }) => {
   const navigate = useNavigate();
   const room = useRoomContext();
 
-  const {
-    localParticipant,
-    isMicrophoneEnabled,
-    isCameraEnabled,
-    toggleMicrophone,
-    toggleCamera,
-  } = useLocalParticipant();
+  const { localParticipant, isMicrophoneEnabled, isCameraEnabled } =
+    useLocalParticipant();
 
-  const tracks = useTracks([Track.Source.Camera], { onlySubscribed: false });
+  const remoteParticipants = useRemoteParticipants();
+
+  const tracks = useTracks(
+    [{ source: Track.Source.Camera, withPlaceholder: true }],
+    { onlySubscribed: false },
+  );
+
+  const remoteParticipant = remoteParticipants[0];
+  const hasRemote = Boolean(remoteParticipant);
 
   const remoteTrack = tracks.find((track) => !track.participant.isLocal);
-
   const localTrack = tracks.find((track) => track.participant.isLocal);
 
-  const [elapsed, setElapsed] = useState(0);
+  const remoteCameraOn = Boolean(
+    remoteTrack?.publication && !remoteTrack.publication.isMuted,
+  );
 
+  const localCameraOn = Boolean(isCameraEnabled && localTrack?.publication);
+
+  const [elapsed, setElapsed] = useState(0);
+  const [hangingUp, setHangingUp] = useState(false);
+
+  // The timer only runs while the other person is in the call.
   useEffect(() => {
+    if (!hasRemote) return undefined;
+
     const interval = setInterval(() => {
-      setElapsed((prev) => prev + 1);
+      setElapsed((previous) => previous + 1);
     }, 1000);
 
     return () => clearInterval(interval);
-  }, []);
+  }, [hasRemote]);
 
   const formatTime = (seconds) => {
     const mins = Math.floor(seconds / 60)
@@ -284,38 +508,102 @@ const CallInterface = ({ callId }) => {
     return `${mins}:${secs}`;
   };
 
-const hangUp = useCallback(async () => {
-  try {
-    await endVideoCall(callId);
-  } catch (error) {
-    console.error("Failed to end call on server:", error);
-  } finally {
-    await room.disconnect();
-    navigate("/messages", { replace: true });
+  const toggleMic = async () => {
+    try {
+      await localParticipant.setMicrophoneEnabled(!isMicrophoneEnabled);
+    } catch (error) {
+      console.error("Could not toggle microphone:", error);
+    }
+  };
+
+  const toggleCam = async () => {
+    try {
+      await localParticipant.setCameraEnabled(!isCameraEnabled);
+    } catch (error) {
+      console.error("Could not toggle camera:", error);
+    }
+  };
+
+  const hangUp = useCallback(async () => {
+    if (hangingUp) return;
+
+    setHangingUp(true);
+
+    try {
+      await endVideoCall(callId);
+    } catch (error) {
+      console.error("Failed to end call on server:", error);
+    } finally {
+      await room.disconnect();
+      navigate("/messages", { replace: true });
+    }
+  }, [callId, room, navigate, hangingUp]);
+
+  // Main picture: the other person once they join, otherwise yourself.
+  let mainView;
+
+  if (hasRemote) {
+    mainView = remoteCameraOn ? (
+      <VideoTrack trackRef={remoteTrack} style={fillVideo} />
+    ) : (
+      <Placeholder text="Their camera is off" />
+    );
+  } else {
+    mainView = localCameraOn ? (
+      <VideoTrack
+        trackRef={localTrack}
+        style={{ ...fillVideo, transform: "scaleX(-1)" }}
+      />
+    ) : (
+      <Placeholder text="Your camera is off" />
+    );
   }
-}, [callId, room, navigate]);
 
   return (
-    <Box
-      sx={{
-        minHeight: "100vh",
-        bgcolor: "#101114",
-        color: "white",
-        display: "flex",
-        flexDirection: "column",
-        position: "relative",
-        overflow: "hidden",
-      }}
-    >
+    <Box sx={fullScreen}>
+      {/* Main video fills the whole screen */}
+      <Box sx={{ position: "absolute", inset: 0 }}>{mainView}</Box>
+
+      {/* Waiting message (only until the other person joins) */}
+      {!hasRemote && (
+        <Box
+          sx={{
+            position: "absolute",
+            top: "50%",
+            left: "50%",
+            transform: "translate(-50%, -50%)",
+            px: 3,
+            py: 1.5,
+            borderRadius: 10,
+            bgcolor: "rgba(14,14,44,0.75)",
+            backdropFilter: "blur(8px)",
+            display: "flex",
+            alignItems: "center",
+            gap: 1.5,
+            zIndex: 2,
+          }}
+        >
+          <CircularProgress size={18} sx={{ color: "#4fbc90" }} />
+          <Typography variant="body1">
+            Waiting for the other person to join...
+          </Typography>
+        </Box>
+      )}
+
       {/* Header */}
       <Box
         sx={{
+          position: "absolute",
+          top: 0,
+          left: 0,
+          right: 0,
           px: 3,
           py: 2,
           display: "flex",
           justifyContent: "space-between",
           alignItems: "center",
-          zIndex: 2,
+          background: "linear-gradient(rgba(0,0,0,0.55), transparent)",
+          zIndex: 3,
         }}
       >
         <Typography variant="h6" fontWeight={700}>
@@ -325,9 +613,10 @@ const hangUp = useCallback(async () => {
         <Box
           sx={{
             px: 2,
-            py: 1,
+            py: 0.8,
             borderRadius: 10,
-            bgcolor: "rgba(255,255,255,0.08)",
+            bgcolor: "rgba(14,14,44,0.7)",
+            backdropFilter: "blur(8px)",
             display: "flex",
             alignItems: "center",
             gap: 1,
@@ -338,210 +627,142 @@ const hangUp = useCallback(async () => {
               width: 8,
               height: 8,
               borderRadius: "50%",
-              bgcolor: remoteTrack ? "#4CAF50" : "#F0A43A",
+              bgcolor: hasRemote ? "#4fbc90" : "#F0A43A",
             }}
           />
 
           <Typography variant="body2">
-            {remoteTrack ? "Connected" : "Waiting for someone..."}
+            {hasRemote ? "Connected" : "Waiting..."}
           </Typography>
 
-          <Typography variant="body2" color="gray">
-            {formatTime(elapsed)}
-          </Typography>
+          {hasRemote && (
+            <Typography variant="body2" sx={{ color: "#aaa" }}>
+              {formatTime(elapsed)}
+            </Typography>
+          )}
         </Box>
       </Box>
 
-      {/* Main video */}
-      <Box
-        sx={{
-          flex: 1,
-          px: { xs: 1, sm: 3 },
-          pb: 14,
-          display: "flex",
-          justifyContent: "center",
-          alignItems: "center",
-          position: "relative",
-        }}
-      >
+      {/* The other person's mute badge */}
+      {remoteParticipant && <RemoteMuteBadge participant={remoteParticipant} />}
+
+      {/* Your small preview (only once the other person is in the call) */}
+      {hasRemote && (
         <Box
           sx={{
-            width: "100%",
-            height: "100%",
-            maxHeight: "calc(100vh - 150px)",
-            borderRadius: { xs: 2, sm: 4 },
-            bgcolor: "#1c1c22",
+            position: "absolute",
+            right: { xs: 12, sm: 24 },
+            bottom: 112,
+            width: { xs: 100, sm: 180 },
+            aspectRatio: "3 / 4",
+            bgcolor: "#1e1e3f",
+            borderRadius: 3,
             overflow: "hidden",
-            position: "relative",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
+            border: "2px solid rgba(255,255,255,0.2)",
+            boxShadow: "0 8px 30px rgba(0,0,0,0.45)",
+            zIndex: 3,
           }}
         >
-          {remoteTrack ? (
+          {localCameraOn ? (
             <VideoTrack
-              trackRef={remoteTrack}
-              style={{
-                width: "100%",
-                height: "100%",
-                objectFit: "cover",
-              }}
+              trackRef={localTrack}
+              style={{ ...fillVideo, transform: "scaleX(-1)" }}
             />
           ) : (
             <Box
               sx={{
+                width: "100%",
+                height: "100%",
                 display: "flex",
-                flexDirection: "column",
                 alignItems: "center",
-                gap: 2,
+                justifyContent: "center",
               }}
             >
-              <Avatar
-                sx={{
-                  width: 100,
-                  height: 100,
-                  bgcolor: "#30303a",
-                  fontSize: 40,
-                }}
-              >
-                ?
-              </Avatar>
-
-              <Typography variant="h6">Waiting for the other person</Typography>
-
-              <Typography color="gray">
-                They'll appear here when they join.
-              </Typography>
+              <VideocamOffIcon sx={{ fontSize: 32, color: "#8a8aa8" }} />
             </Box>
           )}
 
-          {/* Local video preview */}
-          <Box
+          <Typography
             sx={{
               position: "absolute",
-              right: { xs: 12, sm: 24 },
-              bottom: { xs: 12, sm: 24 },
-              width: { xs: 110, sm: 200 },
-              aspectRatio: "3 / 4",
-              bgcolor: "#25252c",
-              borderRadius: 3,
-              overflow: "hidden",
-              border: "2px solid rgba(255,255,255,0.15)",
-              boxShadow: "0 8px 30px rgba(0,0,0,0.4)",
+              left: 6,
+              bottom: 6,
+              px: 1,
+              borderRadius: 1,
+              fontSize: 12,
+              bgcolor: "rgba(14,14,44,0.7)",
             }}
           >
-            {localTrack && isCameraEnabled ? (
-              <VideoTrack
-                trackRef={localTrack}
-                style={{
-                  width: "100%",
-                  height: "100%",
-                  objectFit: "cover",
-                  transform: "scaleX(-1)",
-                }}
-              />
-            ) : (
-              <Box
-                sx={{
-                  width: "100%",
-                  height: "100%",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <VideocamOffIcon sx={{ fontSize: 35, color: "gray" }} />
-              </Box>
-            )}
+            You
+          </Typography>
 
-            <Typography
+          {/* Your own mic is muted */}
+          {!isMicrophoneEnabled && (
+            <Box
               sx={{
                 position: "absolute",
-                bottom: 8,
-                left: 8,
-                bgcolor: "rgba(0,0,0,0.5)",
-                px: 1,
-                py: 0.3,
-                borderRadius: 1,
-                fontSize: 12,
+                top: 6,
+                right: 6,
+                width: 26,
+                height: 26,
+                borderRadius: "50%",
+                bgcolor: "#E53945",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
               }}
             >
-              You
-            </Typography>
-          </Box>
+              <MicOffIcon sx={{ fontSize: 16, color: "#fff" }} />
+            </Box>
+          )}
         </Box>
-      </Box>
+      )}
 
-      {/* Call controls */}
+      {/* Controls: one floating pill, all buttons the same size */}
       <Box
         sx={{
           position: "absolute",
-          bottom: 0,
-          left: 0,
-          right: 0,
-          py: 2.5,
+          bottom: 24,
+          left: "50%",
+          transform: "translateX(-50%)",
           display: "flex",
-          justifyContent: "center",
-          gap: { xs: 2, sm: 3 },
           alignItems: "center",
-          bgcolor: "rgba(16,17,20,0.9)",
+          gap: 2,
+          px: 3,
+          py: 1.5,
+          borderRadius: 10,
+          bgcolor: "rgba(30,30,63,0.85)",
           backdropFilter: "blur(12px)",
+          zIndex: 4,
         }}
       >
-        <ControlButton
-          active={isMicrophoneEnabled}
-          onClick={toggleMicrophone}
-          icon={isMicrophoneEnabled ? <MicIcon /> : <MicOffIcon />}
-          label={isMicrophoneEnabled ? "Mute" : "Unmute"}
-        />
-
-        <ControlButton
-          active={isCameraEnabled}
-          onClick={toggleCamera}
-          icon={isCameraEnabled ? <VideocamIcon /> : <VideocamOffIcon />}
-          label={isCameraEnabled ? "Camera off" : "Camera on"}
-        />
-
-        <IconButton
-          onClick={hangUp}
-          sx={{
-            width: 64,
-            height: 64,
-            bgcolor: "#E53945",
-            color: "white",
-            "&:hover": {
-              bgcolor: "#C62828",
-            },
-          }}
+        <RoundButton
+          title={isMicrophoneEnabled ? "Mute" : "Unmute"}
+          off={!isMicrophoneEnabled}
+          onClick={toggleMic}
         >
-          <CallEndIcon sx={{ fontSize: 30 }} />
-        </IconButton>
+          {isMicrophoneEnabled ? <MicIcon /> : <MicOffIcon />}
+        </RoundButton>
+
+        <RoundButton
+          title={isCameraEnabled ? "Turn camera off" : "Turn camera on"}
+          off={!isCameraEnabled}
+          onClick={toggleCam}
+        >
+          {isCameraEnabled ? <VideocamIcon /> : <VideocamOffIcon />}
+        </RoundButton>
+
+        <RoundButton
+          title="End call"
+          danger
+          onClick={hangUp}
+          disabled={hangingUp}
+        >
+          <CallEndIcon sx={{ fontSize: 28 }} />
+        </RoundButton>
       </Box>
     </Box>
   );
 };
-
-const ControlButton = ({ active, onClick, icon, label }) => (
-  <Box sx={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 0.7 }}>
-    <IconButton
-      onClick={onClick}
-      sx={{
-        width: 54,
-        height: 54,
-        bgcolor: active ? "#303039" : "#484850",
-        color: "white",
-        "&:hover": {
-          bgcolor: active ? "#41414a" : "#5a5a62",
-        },
-      }}
-    >
-      {icon}
-    </IconButton>
-
-    <Typography variant="caption" color="gray">
-      {label}
-    </Typography>
-  </Box>
-);
 
 export default VideoCall;
