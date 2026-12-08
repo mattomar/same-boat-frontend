@@ -14,6 +14,7 @@ import { useDispatch, useSelector } from "react-redux";
 
 import { useSocket } from "../context/SocketContext";
 import FriendButton from "../components/friendButton";
+import MatchVideo from "../components/matchVideo";
 import {
   getFriendStatus,
   acceptFriendRequest,
@@ -22,8 +23,13 @@ import {
 import { setFriendStatus } from "../store/friendSlice";
 import { displayName } from "../utils/dmFormat";
 
+// Shared across mounts on purpose. React StrictMode / hot reload unmounts and
+// immediately remounts the page; we only tell the server "leave" if the page
+// is still gone a moment later.
+let pendingLeaveTimer = null;
+
 const MatchPage = () => {
-  const {socket} = useSocket();
+  const { socket } = useSocket();
   const navigate = useNavigate();
   const dispatch = useDispatch();
 
@@ -35,6 +41,9 @@ const MatchPage = () => {
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState("");
   const [isTyping, setIsTyping] = useState(false);
+
+  // Video session for the current match (set automatically on match).
+  const [videoSession, setVideoSession] = useState(null);
 
   const typingTimeout = useRef(null);
   const matchedRoomRef = useRef(null);
@@ -109,6 +118,9 @@ const MatchPage = () => {
     setInput("");
     setIsTyping(false);
 
+    // Unmounting MatchVideo disconnects from the LiveKit room.
+    setVideoSession(null);
+
     setReveal({
       available: false,
       status: "none",
@@ -129,11 +141,55 @@ const MatchPage = () => {
   }, []);
 
   // --------------------------------
+  // JOIN A MATCH (used by "matched" event and by the sync safety net)
+  // --------------------------------
+
+  const handleMatched = useCallback(
+    (newRoom) => {
+      if (!socket || !newRoom || matchedRoomRef.current === newRoom) return;
+
+      matchedRoomRef.current = newRoom;
+
+      setRoom(newRoom);
+      setStatus("Connected!");
+      setNotice("");
+      resetChat();
+
+      // Start video automatically as soon as we are matched.
+      socket.emit("video:token", { room: newRoom }, (res) => {
+        // Ignore the result if this match already ended while waiting.
+        if (matchedRoomRef.current !== newRoom) return;
+
+        if (res && res.ok) {
+          setVideoSession({
+            serverUrl: res.serverUrl,
+            token: res.token,
+          });
+        } else {
+          setNotice(
+            (res && res.error) || "Video unavailable. Text chat still works.",
+          );
+        }
+      });
+
+      console.log("Matched in room:", newRoom);
+    },
+    [socket, resetChat],
+  );
+
+  // --------------------------------
   // MATCHMAKING
   // --------------------------------
 
   useEffect(() => {
     if (!socket) return;
+
+    // The page came back right after unmounting (StrictMode / hot reload):
+    // cancel the pending "leave" so a fresh match isn't torn down.
+    if (pendingLeaveTimer) {
+      clearTimeout(pendingLeaveTimer);
+      pendingLeaveTimer = null;
+    }
 
     const onConnect = () => {
       setConnected(true);
@@ -155,20 +211,21 @@ const MatchPage = () => {
       setStatus("Looking for someone to talk to...");
     };
 
-    const onMatched = ({ room: newRoom }) => {
-      if (!newRoom || matchedRoomRef.current === newRoom) return;
-
-      matchedRoomRef.current = newRoom;
-
-      setRoom(newRoom);
-      setStatus("Connected!");
-      setNotice("");
-      resetChat();
-
-      console.log("Matched in room:", newRoom);
+    const onMatched = ({ room: newRoom } = {}) => {
+      handleMatched(newRoom);
     };
 
-    const onMatchEnded = ({ reason } = {}) => {
+    const onMatchEnded = ({ room: endedRoom, reason } = {}) => {
+      // Ignore a late/old "ended" event for a room we are no longer in.
+      // Otherwise it would wipe the new match we just joined.
+      if (
+        endedRoom &&
+        matchedRoomRef.current &&
+        endedRoom !== matchedRoomRef.current
+      ) {
+        return;
+      }
+
       matchedRoomRef.current = null;
       setRoom(null);
 
@@ -200,11 +257,47 @@ const MatchPage = () => {
       socket.off("matched", onMatched);
       socket.off("match-ended", onMatchEnded);
 
+      // Leaving this page must end the match on the server too, because the
+      // socket lives in SocketProvider and stays connected. It is delayed a
+      // little so a quick remount can cancel it (see top of the file).
+      if (pendingLeaveTimer) {
+        clearTimeout(pendingLeaveTimer);
+      }
+
+      pendingLeaveTimer = setTimeout(() => {
+        pendingLeaveTimer = null;
+
+        if (socket.connected) {
+          socket.emit("leave-match");
+        }
+      }, 250);
+
+      matchedRoomRef.current = null;
+
       if (typingTimeout.current) {
         clearTimeout(typingTimeout.current);
       }
     };
-  }, [socket, resetChat]);
+  }, [socket, resetChat, handleMatched]);
+
+  // --------------------------------
+  // SAFETY NET: while searching, ask the server if we're actually in a room.
+  // Fixes "stuck on Looking" if a "matched" event was ever missed.
+  // --------------------------------
+
+  useEffect(() => {
+    if (!socket || !connected || room) return;
+
+    const interval = setInterval(() => {
+      socket.emit("match:sync", {}, (res) => {
+        if (res && res.room) {
+          handleMatched(res.room);
+        }
+      });
+    }, 3000);
+
+    return () => clearInterval(interval);
+  }, [socket, connected, room, handleMatched]);
 
   // --------------------------------
   // CHAT EVENT LISTENERS
@@ -793,7 +886,24 @@ const MatchPage = () => {
         </Button>
       </Box>
 
+      {notice && (
+        <Alert
+          severity="info"
+          sx={{ mb: 2, bgcolor: "#1e1e3f", color: "#fff" }}
+          onClose={() => setNotice("")}
+        >
+          {notice}
+        </Alert>
+      )}
+
       {revealPanel()}
+
+      {videoSession && (
+        <MatchVideo
+          serverUrl={videoSession.serverUrl}
+          token={videoSession.token}
+        />
+      )}
 
       <Box
         sx={{

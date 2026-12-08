@@ -9,7 +9,22 @@ import { io } from "socket.io-client";
 import { getDmSocket } from "../utils/dmSocket";
 import { getIncomingCalls } from "../utils/api";
 
+
+
 const SocketContext = createContext(null);
+
+const getMatchSocket = () => {
+  if (!globalThis.__sameBoatMatchSocket) {
+    const token = localStorage.getItem("token");
+
+    globalThis.__sameBoatMatchSocket = io(
+      "http://localhost:3079",
+      token ? { auth: { token } } : {},
+    );
+  }
+
+  return globalThis.__sameBoatMatchSocket;
+};
 
 export const SocketProvider = ({ children }) => {
   const [socket, setSocket] = useState(null);
@@ -29,15 +44,16 @@ export const SocketProvider = ({ children }) => {
   };
 
   useEffect(() => {
-    // Create the default namespace connection.
-    const token = localStorage.getItem("token");
+const newSocket = getMatchSocket();
 
-    const newSocket = io(
-      "http://localhost:3079",
-      token ? { auth: { token } } : {},
-    );
+setSocket(newSocket);
+    newSocket.on("connect", () => {
+      console.log("DEFAULT SOCKET CONNECTED:", newSocket.id);
+    });
 
-    setSocket(newSocket);
+    newSocket.on("disconnect", (reason) => {
+      console.log("DEFAULT SOCKET DISCONNECTED:", newSocket.id, reason);
+    });
 
     // Refresh socket authentication after login/logout.
     const handleAuthChange = () => {
@@ -147,7 +163,7 @@ export const SocketProvider = ({ children }) => {
     dmSocket.on("video-call:missed", handleMissed);
 
     return () => {
-      newSocket.disconnect();
+      console.log("CLEANING UP DEFAULT SOCKET:", newSocket.id);
 
       window.removeEventListener("auth:login", handleAuthChange);
       window.removeEventListener("auth:logout", handleAuthChange);
