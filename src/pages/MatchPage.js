@@ -37,6 +37,7 @@ const MatchPage = () => {
   const [room, setRoom] = useState(null);
   const [status, setStatus] = useState("Connecting to server...");
   const [notice, setNotice] = useState("");
+  const [matchBlocked, setMatchBlocked] = useState(false);
 
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState("");
@@ -141,7 +142,7 @@ const MatchPage = () => {
   }, []);
 
   // --------------------------------
-  // JOIN A MATCH (used by "matched" event and by the sync safety net)
+  // JOIN A MATCH
   // --------------------------------
 
   const handleMatched = useCallback(
@@ -150,6 +151,7 @@ const MatchPage = () => {
 
       matchedRoomRef.current = newRoom;
 
+      setMatchBlocked(false);
       setRoom(newRoom);
       setStatus("Connected!");
       setNotice("");
@@ -193,6 +195,7 @@ const MatchPage = () => {
 
     const onConnect = () => {
       setConnected(true);
+      setMatchBlocked(false);
       setStatus("Finding someone...");
       socket.emit("find-match");
     };
@@ -201,6 +204,7 @@ const MatchPage = () => {
       setConnected(false);
       setRoom(null);
       matchedRoomRef.current = null;
+      setMatchBlocked(false);
       setStatus("Disconnected. Trying to reconnect...");
       resetChat();
     };
@@ -208,7 +212,20 @@ const MatchPage = () => {
     const onWaiting = () => {
       setRoom(null);
       matchedRoomRef.current = null;
+      setMatchBlocked(false);
       setStatus("Looking for someone to talk to...");
+    };
+
+    // Another tab in this browser already owns matchmaking.
+    const onAlreadyActive = () => {
+      setRoom(null);
+      matchedRoomRef.current = null;
+      setMatchBlocked(true);
+      setStatus("Matchmaking already active in another tab.");
+      setNotice(
+        "You're already searching or chatting in another tab in this browser. Return to that tab to continue.",
+      );
+      resetChat();
     };
 
     const onMatched = ({ room: newRoom } = {}) => {
@@ -243,6 +260,7 @@ const MatchPage = () => {
     socket.on("connect", onConnect);
     socket.on("disconnect", onDisconnect);
     socket.on("waiting", onWaiting);
+    socket.on("match:already-active", onAlreadyActive);
     socket.on("matched", onMatched);
     socket.on("match-ended", onMatchEnded);
 
@@ -254,6 +272,7 @@ const MatchPage = () => {
       socket.off("connect", onConnect);
       socket.off("disconnect", onDisconnect);
       socket.off("waiting", onWaiting);
+      socket.off("match:already-active", onAlreadyActive);
       socket.off("matched", onMatched);
       socket.off("match-ended", onMatchEnded);
 
@@ -286,7 +305,7 @@ const MatchPage = () => {
   // --------------------------------
 
   useEffect(() => {
-    if (!socket || !connected || room) return;
+    if (!socket || !connected || room || matchBlocked) return;
 
     const interval = setInterval(() => {
       socket.emit("match:sync", {}, (res) => {
@@ -297,7 +316,7 @@ const MatchPage = () => {
     }, 3000);
 
     return () => clearInterval(interval);
-  }, [socket, connected, room, handleMatched]);
+  }, [socket, connected, room, matchBlocked, handleMatched]);
 
   // --------------------------------
   // CHAT EVENT LISTENERS
@@ -809,7 +828,7 @@ const MatchPage = () => {
           }}
         >
           <Typography variant="h4" sx={{ mb: 2 }}>
-            Finding Someone
+            {matchBlocked ? "Already Active" : "Finding Someone"}
           </Typography>
 
           <Typography variant="body1" sx={{ mb: 4 }}>
@@ -818,18 +837,33 @@ const MatchPage = () => {
 
           {notice && (
             <Alert
-              severity="info"
+              severity={matchBlocked ? "warning" : "info"}
               sx={{
                 mb: 3,
                 bgcolor: "#1e1e3f",
                 color: "#fff",
+                maxWidth: 480,
               }}
             >
               {notice}
             </Alert>
           )}
 
-          <CircularProgress color="inherit" />
+          {!matchBlocked && <CircularProgress color="inherit" />}
+
+          {matchBlocked && (
+            <Button
+              sx={{ mt: 2, color: "#4fbc90" }}
+              onClick={() => {
+                setMatchBlocked(false);
+                setNotice("");
+                setStatus("Finding someone...");
+                socket.emit("find-match");
+              }}
+            >
+              Try again
+            </Button>
+          )}
 
           <Button sx={{ mt: 4, color: "#aaa" }} onClick={() => navigate("/")}>
             Leave matchmaking

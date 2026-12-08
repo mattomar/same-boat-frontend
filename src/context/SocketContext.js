@@ -13,14 +13,27 @@ import { getIncomingCalls } from "../utils/api";
 
 const SocketContext = createContext(null);
 
+const getBrowserId = () => {
+  let browserId = localStorage.getItem("sameboatBrowserId");
+
+  if (!browserId) {
+    browserId = crypto.randomUUID();
+    localStorage.setItem("sameboatBrowserId", browserId);
+  }
+
+  return browserId;
+};
+
 const getMatchSocket = () => {
   if (!globalThis.__sameBoatMatchSocket) {
     const token = localStorage.getItem("token");
 
-    globalThis.__sameBoatMatchSocket = io(
-      "http://localhost:3079",
-      token ? { auth: { token } } : {},
-    );
+    globalThis.__sameBoatMatchSocket = io("http://localhost:3079", {
+      auth: {
+        token,
+        browserId: getBrowserId(),
+      },
+    });
   }
 
   return globalThis.__sameBoatMatchSocket;
@@ -59,8 +72,10 @@ setSocket(newSocket);
     const handleAuthChange = () => {
       const updatedToken = localStorage.getItem("token");
 
-      newSocket.auth = updatedToken ? { token: updatedToken } : {};
-
+newSocket.auth = {
+  token: updatedToken,
+  browserId: getBrowserId(),
+};
       newSocket.disconnect();
       newSocket.connect();
     };
@@ -80,6 +95,7 @@ setSocket(newSocket);
       };
     }
 
+ 
     const handleIncoming = (data) => {
       const call = data?.call;
 
@@ -89,51 +105,68 @@ setSocket(newSocket);
       setIncomingCall(call);
     };
 
-    const handleAccepted = (data) => {
-      if (data?.call?.id) {
-        dismissedCallIds.current.add(data.call.id);
-      }
+    const clearMatchingIncomingCall = (callId) => {
+      if (!callId) return;
 
-      setIncomingCall(null);
-      setAcceptedCall(data.call);
+      setIncomingCall((current) =>
+        String(current?.id) === String(callId) ? null : current,
+      );
+    };
+
+    const handleAccepted = (data) => {
+      const callId = data?.call?.id;
+
+      if (callId) {
+        dismissedCallIds.current.add(callId);
+        clearMatchingIncomingCall(callId);
+        setAcceptedCall(data.call);
+      }
     };
 
     const handleDeclined = (data) => {
-      if (data?.call?.id) {
-        dismissedCallIds.current.add(data.call.id);
+      const callId = data?.call?.id;
+
+      if (callId) {
+        dismissedCallIds.current.add(callId);
+        clearMatchingIncomingCall(callId);
       }
 
-      setIncomingCall(null);
       setOutgoingCall(null);
     };
 
     const handleCancelled = (data) => {
-      if (data?.call?.id) {
-        dismissedCallIds.current.add(data.call.id);
-      }
+      const callId = data?.call?.id;
 
-      setIncomingCall(null);
+      if (callId) {
+        dismissedCallIds.current.add(callId);
+        clearMatchingIncomingCall(callId);
+      }
     };
 
     const handleEnded = (data) => {
-      if (data?.call?.id) {
-        dismissedCallIds.current.add(data.call.id);
+      const callId = data?.call?.id;
+
+      if (callId) {
+        dismissedCallIds.current.add(callId);
+        clearMatchingIncomingCall(callId);
       }
 
-      setIncomingCall(null);
       setOutgoingCall(null);
       setAcceptedCall(null);
     };
 
     const handleMissed = (data) => {
-      if (data?.call?.id) {
-        dismissedCallIds.current.add(data.call.id);
+      const callId = data?.call?.id;
+
+      if (callId) {
+        dismissedCallIds.current.add(callId);
+        clearMatchingIncomingCall(callId);
       }
 
-      setIncomingCall(null);
       setOutgoingCall(null);
       setAcceptedCall(null);
     };
+
 
     const loadIncomingCalls = async () => {
       try {
