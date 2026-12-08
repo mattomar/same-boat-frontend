@@ -19,6 +19,12 @@ import {
 } from "../utils/api";
 import Header from "../components/header";
 import { formatTimestamp } from "../utils/dmFormat";
+import {
+  PersonAddAlt1,
+  CheckCircleOutline,
+  CancelOutlined,
+  NotificationsNone,
+} from "@mui/icons-material";
 
 // Theme: page background #0e0e2c, accent green #4fbc90 (same as the chat room)
 const ACCENT = "#4fbc90";
@@ -26,25 +32,30 @@ const ACCENT_DARK = "#3fa87e";
 
 const typeStyle = {
   friend_request: {
-    icon: "👥",
+    icon: <PersonAddAlt1 />,
     title: "Friend Request",
     bg: "rgba(79, 188, 144, 0.18)",
+    color: "#4fbc90",
   },
   friend_accepted: {
-    icon: "✔",
+    icon: <CheckCircleOutline />,
     title: "Friend Request Accepted",
     bg: "rgba(79, 188, 144, 0.18)",
+    color: "#4fbc90",
   },
   friend_declined: {
-    icon: "✖",
+    icon: <CancelOutlined />,
     title: "Friend Request Declined",
     bg: "rgba(239, 83, 80, 0.18)",
+    color: "#ef5350",
   },
 };
+
 const fallbackStyle = {
-  icon: "🔔",
+  icon: <NotificationsNone />,
   title: "Notification",
   bg: "rgba(255, 255, 255, 0.1)",
+  color: "#c8c8e0",
 };
 const senderNameOf = (n) =>
   (n.message || "").replace(/ sent you a friend request$/, "") || "this user";
@@ -150,7 +161,6 @@ useEffect(() => {
 
   return (
     <>
-      <Header />
 
       <Box
         sx={{
@@ -160,10 +170,10 @@ useEffect(() => {
           mb: 5,
           px: 3,
           py: 3,
-          backgroundColor: "rgba(255, 255, 255, 0.05)",
+          backgroundColor: "rgba(14, 14, 44, 0.97)",
+          border: "1px solid rgba(255, 255, 255, 0.08)",
           borderRadius: 4,
-          backdropFilter: "blur(4px)",
-          boxShadow: "0 4px 6px rgba(0, 0, 0, 0.2)",
+          boxShadow: "0 4px 20px rgba(0, 0, 0, 0.3)",
           color: "white",
         }}
       >
@@ -226,10 +236,9 @@ useEffect(() => {
                       sx={{
                         width: 44,
                         height: 44,
-                        fontSize: "20px",
                         flexShrink: 0,
-                        color: "white",
                         backgroundColor: style.bg,
+                        color: style.color,
                       }}
                     >
                       {style.icon}
@@ -272,7 +281,7 @@ useEffect(() => {
                           cursor:
                             n.type === "mention" ||
                             n.type === "comment" ||
-                            n.senderId
+                            n.senderUsername
                               ? "pointer"
                               : "default",
                           "&:hover": {
@@ -288,8 +297,8 @@ useEffect(() => {
                             navigate(`/post/${n.postId}/comments`, {
                               state: { commentId: n.commentId },
                             });
-                          } else if (n.senderId) {
-                            navigate(`/profile/${n.senderId}`);
+                          } else if (n.senderUsername) {
+                            navigate(`/profile/${n.senderUsername}`);
                           }
                         }}
                       >
