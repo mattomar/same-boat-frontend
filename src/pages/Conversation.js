@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Alert, Box, Container } from "@mui/material";
 
-import Header from "../components/header";
 import ConversationHeader from "../components/messages/ConversationHeader";
 import MessageList from "../components/messages/MessageList";
 import MessageComposer from "../components/messages/MessageComposer";
@@ -43,10 +42,12 @@ const sendViaSocket = (socket, conversationId, text) =>
   });
 
 const Conversation = () => {
-  const { conversationId } = useParams();
-  const convId = Number(conversationId);
+  const { publicId } = useParams();
   const navigate = useNavigate();
   const currentUserId = Number(localStorage.getItem("userId"));
+
+  // Numeric database ID, obtained from the API response.
+  const [conversationId, setConversationId] = useState(null);
 
   const [otherUser, setOtherUser] = useState(null);
   const [messages, setMessages] = useState([]);
@@ -73,43 +74,50 @@ const Conversation = () => {
     }
   }, [navigate]);
 
-  // Load conversation history
+  // Load conversation history using the UUID in the URL.
   const loadHistory = useCallback(async () => {
     setLoading(true);
     setError("");
 
     try {
-      const data = await getConversationMessages(conversationId, {
+      const data = await getConversationMessages(publicId, {
         limit: 50,
       });
 
+      setConversationId(Number(data.conversation.id));
       setOtherUser(data.conversation.otherUser);
       setMessages(data.messages);
       setHasMore(data.hasMore);
 
-      await markConversationRead(conversationId);
+      await markConversationRead(publicId);
     } catch (err) {
       setError(err?.message || "Could not load this conversation.");
     } finally {
       setLoading(false);
     }
-  }, [conversationId]);
+  }, [publicId]);
 
   useEffect(() => {
     setMessages([]);
+    setConversationId(null);
+    setOtherUser(null);
     loadHistory();
   }, [loadHistory]);
 
-  // Join conversation socket room
+  // Join the socket room using the numeric internal ID.
   useEffect(() => {
+    if (!Number.isInteger(conversationId)) {
+      return undefined;
+    }
+
     const socket = getDmSocket();
 
-    if (!socket || !Number.isInteger(convId)) {
+    if (!socket) {
       return undefined;
     }
 
     const join = () =>
-      socket.emit("dm:join", { conversationId: convId }, (res) => {
+      socket.emit("dm:join", { conversationId }, (res) => {
         if (res && !res.ok) {
           setError(res.error || "Could not join this conversation.");
         }
@@ -121,26 +129,26 @@ const Conversation = () => {
 
     return () => {
       socket.off("connect", join);
-      socket.emit("dm:leave", { conversationId: convId });
+      socket.emit("dm:leave", { conversationId });
     };
-  }, [convId]);
+  }, [conversationId]);
 
   // Live message events
   useDmEvents({
     "dm:message": (msg) => {
-      if (Number(msg.conversationId) !== convId) return;
+      if (Number(msg.conversationId) !== conversationId) return;
 
       setMessages((prev) => addUnique(prev, msg));
 
       if (Number(msg.senderId) !== currentUserId) {
-        markConversationRead(convId).catch((err) => {
+        markConversationRead(publicId).catch((err) => {
           console.error("Could not mark conversation as read:", err);
         });
       }
     },
 
     "dm:message:deleted": (msg) => {
-      if (Number(msg.conversationId) !== convId) return;
+      if (Number(msg.conversationId) !== conversationId) return;
 
       setMessages((prev) =>
         prev.map((m) =>
@@ -164,14 +172,14 @@ const Conversation = () => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages.length]);
 
-  // Load older messages
+  // Load older messages using the UUID.
   const loadOlder = async () => {
     if (!messages.length) return;
 
     setLoadingOlder(true);
 
     try {
-      const data = await getConversationMessages(conversationId, {
+      const data = await getConversationMessages(publicId, {
         limit: 50,
         before: messages[0].id,
       });
@@ -206,9 +214,9 @@ const Conversation = () => {
       const socket = getDmSocket();
 
       const message =
-        socket && socket.connected
-          ? await sendViaSocket(socket, convId, body)
-          : await sendDirectMessage(conversationId, body);
+        socket && socket.connected && Number.isInteger(conversationId)
+          ? await sendViaSocket(socket, conversationId, body)
+          : await sendDirectMessage(publicId, body);
 
       setMessages((prev) => addUnique(prev, message));
       setText("");
@@ -253,7 +261,8 @@ const Conversation = () => {
     }
   };
 
-  // Delete conversation for current user only
+  // Delete conversation using its UUID.
+  // Backend still emits the deletion event with the numeric ID.
   const handleDeleteConversation = async () => {
     if (deletingConversation) return;
 
@@ -269,7 +278,7 @@ const Conversation = () => {
     setError("");
 
     try {
-      await deleteConversation(convId);
+      await deleteConversation(publicId);
       navigate("/messages");
     } catch (err) {
       setError(err?.message || "Could not delete conversation.");
@@ -279,8 +288,6 @@ const Conversation = () => {
 
   return (
     <>
-      <Header />
-
       <Container
         maxWidth="md"
         sx={{
@@ -289,16 +296,16 @@ const Conversation = () => {
           display: "flex",
           flexDirection: "column",
           height: "75vh",
-          backgroundColor: "rgba(255, 255, 255, 0.05)",
+          backgroundColor: "rgba(14, 14, 44, 0.97)",
+          border: "1px solid rgba(255, 255, 255, 0.08)",
           borderRadius: 4,
-          backdropFilter: "blur(4px)",
-          boxShadow: "0 4px 6px rgba(0, 0, 0, 0.2)",
+          boxShadow: "0 4px 20px rgba(0, 0, 0, 0.3)",
           overflow: "hidden",
         }}
       >
         <ConversationHeader
           otherUser={otherUser}
-          conversationId={convId}
+          conversationId={conversationId}
           onBack={() => navigate("/messages")}
           onDeleteConversation={handleDeleteConversation}
           deletingConversation={deletingConversation}

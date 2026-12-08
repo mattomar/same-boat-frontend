@@ -44,11 +44,20 @@ const panelSx = {
   mt: 4,
   px: 3,
   py: 3,
-  backgroundColor: "rgba(255, 255, 255, 0.05)",
+  backgroundColor: "#0e0e2c",
+  border: "1px solid rgba(255, 255, 255, 0.1)",
   borderRadius: 4,
-  backdropFilter: "blur(4px)",
-  boxShadow: "0 4px 6px rgba(0, 0, 0, 0.2)",
+  boxShadow: "0 4px 20px rgba(0, 0, 0, 0.4)",
   color: "white",
+};
+
+const rowSx = {
+  mb: 1,
+  borderRadius: 2,
+  backgroundColor: "#171735",
+  "&:hover": {
+    backgroundColor: "#222247",
+  },
 };
 
 const statusColor = {
@@ -120,7 +129,11 @@ const Messages = () => {
     try {
       if (accept) {
         const res = await acceptMessageRequest(request.id);
-        navigate(`/messages/${res.conversationId}`);
+if (!res.publicId) {
+  throw new Error("Conversation public ID was not returned.");
+}
+
+navigate(`/messages/${res.publicId}`);
         return;
       }
 
@@ -145,10 +158,7 @@ const Messages = () => {
 
   return (
     <>
-      <Header />
-
       <Container maxWidth="md" sx={panelSx}>
-        {/* Heading and buttons */}
         <Box
           display="flex"
           justifyContent="space-between"
@@ -158,14 +168,6 @@ const Messages = () => {
           <Typography variant="h5">Messages</Typography>
 
           <Box display="flex" gap={1}>
-            <Button
-              variant="outlined"
-              color="inherit"
-              onClick={() => navigate("/video-call/test-room-123")}
-            >
-              Test video
-            </Button>
-
             <IconButton
               onClick={() => setNewMessageOpen(true)}
               aria-label="New message"
@@ -242,7 +244,7 @@ const Messages = () => {
               (conversations.length === 0 ? (
                 empty("No conversations yet. Tap + to start a conversation.")
               ) : (
-                <List>
+                <List disablePadding>
                   {conversations.map((c) => {
                     const last = c.lastMessage;
 
@@ -253,8 +255,8 @@ const Messages = () => {
                     return (
                       <ListItemButton
                         key={c.id}
-                        onClick={() => navigate(`/messages/${c.id}`)}
-                        sx={{ borderRadius: 2 }}
+                        onClick={() => navigate(`/messages/${c.publicId}`)}
+                        sx={rowSx}
                       >
                         <ListItemAvatar>
                           <Avatar src={c.otherUser?.avatarUrl || undefined}>
@@ -305,12 +307,16 @@ const Messages = () => {
               (incoming.length === 0 ? (
                 empty("No message requests.")
               ) : (
-                <List>
+                <List disablePadding>
                   {incoming.map((r) => (
                     <ListItem
                       key={r.id}
                       alignItems="flex-start"
-                      sx={{ gap: 1, flexWrap: "wrap" }}
+                      sx={{
+                        ...rowSx,
+                        gap: 1,
+                        flexWrap: "wrap",
+                      }}
                     >
                       <ListItemAvatar>
                         <Avatar src={r.sender?.avatarUrl || undefined}>
@@ -358,18 +364,19 @@ const Messages = () => {
               (outgoing.length === 0 ? (
                 empty("You haven't sent any message requests.")
               ) : (
-                <List>
+                <List disablePadding>
                   {outgoing.map((r) => (
                     <ListItem
                       key={r.id}
+                      sx={rowSx}
                       secondaryAction={
                         <Chip
                           size="small"
                           label={r.status}
                           color={statusColor[r.status] || "default"}
                           onClick={
-                            r.status === "accepted" && r.conversationId
-                              ? () => navigate(`/messages/${r.conversationId}`)
+                            r.status === "accepted" && r.publicId
+                              ? () => navigate(`/messages/${r.publicId}`)
                               : undefined
                           }
                         />
@@ -399,7 +406,6 @@ const Messages = () => {
         )}
       </Container>
 
-      {/* New message dialog */}
       <Dialog
         open={newMessageOpen}
         onClose={() => setNewMessageOpen(false)}

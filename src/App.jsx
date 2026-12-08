@@ -12,6 +12,7 @@ import { SocketProvider } from "./context/SocketContext";
 import IncomingCallNotification from "./components/IncomingCallNotification";
 
 import backgroundVideo from "./assets/bg1.mp4";
+import Header from "./components/header";
 
 function AppRoutes() {
   const element = useRoutes(routes);
@@ -28,6 +29,8 @@ function App() {
           </video>
 
           <div className="app-content">
+            <Header />
+
             <SocketProvider>
               <IncomingCallNotification />
               <AppRoutes />
