@@ -60,183 +60,190 @@ const dispatch = useDispatch();
     setIncomingCall((current) => (current?.id === callId ? null : current));
   };
 
-  useEffect(() => {
-const newSocket = getMatchSocket();
-const handleNewNotification = (notification) => {
-  dispatch(addNotification(notification));
-};
 
-newSocket.on("notification:new", handleNewNotification);
+useEffect(() => {
+  const newSocket = getMatchSocket();
 
-setSocket(newSocket);
-    newSocket.on("connect", () => {
-      console.log("DEFAULT SOCKET CONNECTED:", newSocket.id);
-    });
+  const handleNewNotification = (notification) => {
+    dispatch(addNotification(notification));
+  };
 
-    newSocket.on("disconnect", (reason) => {
-      console.log("DEFAULT SOCKET DISCONNECTED:", newSocket.id, reason);
-    });
+  newSocket.on("notification:new", handleNewNotification);
+  setSocket(newSocket);
 
-    // Refresh socket authentication after login/logout.
-    const handleAuthChange = () => {
-      const updatedToken = localStorage.getItem("token");
+  const handleDefaultConnect = () => {
+    console.log("DEFAULT SOCKET CONNECTED:", newSocket.id);
+  };
 
-newSocket.auth = {
-  token: updatedToken,
-  browserId: getBrowserId(),
-};
-      newSocket.disconnect();
-      newSocket.connect();
+  const handleDefaultDisconnect = (reason) => {
+    console.log("DEFAULT SOCKET DISCONNECTED:", newSocket.id, reason);
+  };
+
+  newSocket.on("connect", handleDefaultConnect);
+  newSocket.on("disconnect", handleDefaultDisconnect);
+
+  const handleAuthChange = () => {
+    const updatedToken = localStorage.getItem("token");
+
+    newSocket.auth = {
+      token: updatedToken,
+      browserId: getBrowserId(),
     };
 
-    window.addEventListener("auth:login", handleAuthChange);
-    window.addEventListener("auth:logout", handleAuthChange);
+    newSocket.disconnect();
+    newSocket.connect();
+  };
 
-    // Reuse the shared authenticated /dm connection.
-    const dmSocket = getDmSocket();
-    const handleConversationUpdated = (data) => {
-      if (data?.action !== "message_created") return;
+  window.addEventListener("auth:login", handleAuthChange);
+  window.addEventListener("auth:logout", handleAuthChange);
 
-      const currentUserId = localStorage.getItem("userId");
+  const dmSocket = getDmSocket();
 
-      dispatch(
-        updateConversationFromMessage({
-          conversationId: data.conversationId,
-          lastMessage: data.lastMessage,
-          currentUserId,
-        }),
-      );
-    };
-
-    dmSocket.on("dm:conversation:updated", handleConversationUpdated);
-
-    if (!dmSocket) {
-      return () => {
-        newSocket.disconnect();
-
-        window.removeEventListener("auth:login", handleAuthChange);
-        window.removeEventListener("auth:logout", handleAuthChange);
-        newSocket.off("notification:new", handleNewNotification);
-      };
-    }
-
- 
-    const handleIncoming = (data) => {
-      const call = data?.call;
-
-      if (!call) return;
-      if (dismissedCallIds.current.has(call.id)) return;
-
-      setIncomingCall(call);
-    };
-
-    const clearMatchingIncomingCall = (callId) => {
-      if (!callId) return;
-
-      setIncomingCall((current) =>
-        String(current?.id) === String(callId) ? null : current,
-      );
-    };
-
-    const handleAccepted = (data) => {
-      const callId = data?.call?.id;
-
-      if (callId) {
-        dismissedCallIds.current.add(callId);
-        clearMatchingIncomingCall(callId);
-        setAcceptedCall(data.call);
-      }
-    };
-
-    const handleDeclined = (data) => {
-      const callId = data?.call?.id;
-
-      if (callId) {
-        dismissedCallIds.current.add(callId);
-        clearMatchingIncomingCall(callId);
-      }
-
-      setOutgoingCall(null);
-    };
-
-    const handleCancelled = (data) => {
-      const callId = data?.call?.id;
-
-      if (callId) {
-        dismissedCallIds.current.add(callId);
-        clearMatchingIncomingCall(callId);
-      }
-    };
-
-    const handleEnded = (data) => {
-      const callId = data?.call?.id;
-
-      if (callId) {
-        dismissedCallIds.current.add(callId);
-        clearMatchingIncomingCall(callId);
-      }
-
-      setOutgoingCall(null);
-      setAcceptedCall(null);
-    };
-
-    const handleMissed = (data) => {
-      const callId = data?.call?.id;
-
-      if (callId) {
-        dismissedCallIds.current.add(callId);
-        clearMatchingIncomingCall(callId);
-      }
-
-      setOutgoingCall(null);
-      setAcceptedCall(null);
-    };
-
-
-    const loadIncomingCalls = async () => {
-      try {
-        const response = await getIncomingCalls();
-
-        console.log("PENDING CALLS RESPONSE:", response);
-
-        const pendingCall = response?.calls?.find(
-          (call) => !dismissedCallIds.current.has(call.id),
-        );
-
-        setIncomingCall(pendingCall || null);
-      } catch (error) {
-        console.error("Failed to recover incoming calls:", error);
-      }
-    };
-
-    // Recover calls when the app loads or reconnects.
-    loadIncomingCalls();
-
-    dmSocket.on("connect", loadIncomingCalls);
-    dmSocket.on("video-call:incoming", handleIncoming);
-    dmSocket.on("video-call:accepted", handleAccepted);
-    dmSocket.on("video-call:declined", handleDeclined);
-    dmSocket.on("video-call:cancelled", handleCancelled);
-    dmSocket.on("video-call:ended", handleEnded);
-    dmSocket.on("video-call:missed", handleMissed);
+  if (!dmSocket) {
+    console.warn("DM socket is unavailable.");
 
     return () => {
-      console.log("CLEANING UP DEFAULT SOCKET:", newSocket.id);
-
       window.removeEventListener("auth:login", handleAuthChange);
       window.removeEventListener("auth:logout", handleAuthChange);
 
-      dmSocket.off("video-call:incoming", handleIncoming);
-      dmSocket.off("video-call:accepted", handleAccepted);
-      dmSocket.off("video-call:declined", handleDeclined);
-      dmSocket.off("video-call:cancelled", handleCancelled);
-      dmSocket.off("video-call:ended", handleEnded);
-      dmSocket.off("video-call:missed", handleMissed);
-      dmSocket.off("connect", loadIncomingCalls);
       newSocket.off("notification:new", handleNewNotification);
-      dmSocket.off("dm:conversation:updated", handleConversationUpdated);
+      newSocket.off("connect", handleDefaultConnect);
+      newSocket.off("disconnect", handleDefaultDisconnect);
     };
-  }, []);
+  }
+
+  const handleConversationUpdated = (data) => {
+    if (data?.action !== "message_created") return;
+
+    const currentUserId = localStorage.getItem("userId");
+
+    dispatch(
+      updateConversationFromMessage({
+        conversationId: data.conversationId,
+        lastMessage: data.lastMessage,
+        currentUserId,
+      }),
+    );
+  };
+
+  const handleIncoming = (data) => {
+    const call = data?.call;
+
+    if (!call || dismissedCallIds.current.has(call.id)) return;
+
+    setIncomingCall(call);
+  };
+
+  const clearMatchingIncomingCall = (callId) => {
+    if (!callId) return;
+
+    setIncomingCall((current) =>
+      String(current?.id) === String(callId) ? null : current,
+    );
+  };
+
+  const handleAccepted = (data) => {
+    const callId = data?.call?.id;
+
+    if (callId) {
+      dismissedCallIds.current.add(callId);
+      clearMatchingIncomingCall(callId);
+      setAcceptedCall(data.call);
+    }
+  };
+
+  const handleDeclined = (data) => {
+    const callId = data?.call?.id;
+
+    if (callId) {
+      dismissedCallIds.current.add(callId);
+      clearMatchingIncomingCall(callId);
+    }
+
+    setOutgoingCall(null);
+  };
+
+  const handleCancelled = (data) => {
+    const callId = data?.call?.id;
+
+    if (callId) {
+      dismissedCallIds.current.add(callId);
+      clearMatchingIncomingCall(callId);
+    }
+  };
+
+  const handleEnded = (data) => {
+    const callId = data?.call?.id;
+
+    if (callId) {
+      dismissedCallIds.current.add(callId);
+      clearMatchingIncomingCall(callId);
+    }
+
+    setOutgoingCall(null);
+    setAcceptedCall(null);
+  };
+
+  const handleMissed = (data) => {
+    const callId = data?.call?.id;
+
+    if (callId) {
+      dismissedCallIds.current.add(callId);
+      clearMatchingIncomingCall(callId);
+    }
+
+    setOutgoingCall(null);
+    setAcceptedCall(null);
+  };
+
+  const loadIncomingCalls = async () => {
+    try {
+      const response = await getIncomingCalls();
+
+      console.log("PENDING CALLS RESPONSE:", response);
+
+      const pendingCall = response?.calls?.find(
+        (call) => !dismissedCallIds.current.has(call.id),
+      );
+
+      setIncomingCall(pendingCall || null);
+    } catch (error) {
+      console.error("Failed to recover incoming calls:", error);
+    }
+  };
+
+  loadIncomingCalls();
+
+  dmSocket.on("dm:conversation:updated", handleConversationUpdated);
+  dmSocket.on("connect", loadIncomingCalls);
+  dmSocket.on("video-call:incoming", handleIncoming);
+  dmSocket.on("video-call:accepted", handleAccepted);
+  dmSocket.on("video-call:declined", handleDeclined);
+  dmSocket.on("video-call:cancelled", handleCancelled);
+  dmSocket.on("video-call:ended", handleEnded);
+  dmSocket.on("video-call:missed", handleMissed);
+
+  return () => {
+    console.log("CLEANING UP DEFAULT SOCKET:", newSocket.id);
+
+    window.removeEventListener("auth:login", handleAuthChange);
+    window.removeEventListener("auth:logout", handleAuthChange);
+
+    newSocket.off("notification:new", handleNewNotification);
+    newSocket.off("connect", handleDefaultConnect);
+    newSocket.off("disconnect", handleDefaultDisconnect);
+
+    dmSocket.off("dm:conversation:updated", handleConversationUpdated);
+    dmSocket.off("connect", loadIncomingCalls);
+    dmSocket.off("video-call:incoming", handleIncoming);
+    dmSocket.off("video-call:accepted", handleAccepted);
+    dmSocket.off("video-call:declined", handleDeclined);
+    dmSocket.off("video-call:cancelled", handleCancelled);
+    dmSocket.off("video-call:ended", handleEnded);
+    dmSocket.off("video-call:missed", handleMissed);
+  };
+}, []);
+
 
   return (
     <SocketContext.Provider
