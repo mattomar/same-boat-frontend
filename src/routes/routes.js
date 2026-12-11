@@ -13,9 +13,9 @@ import Conversation from "../pages/conversation";
 import BlockedUsers from "../pages/blockedUsers";
 import Settings from "../pages/seetings";
 import AdminDashboard from "../pages/adminDashboard";
-import BannedAppeal from "../pages/BannedAppeal";
-import MatchPage from "../pages/MatchPage";
-import VideoCall from "../pages/VideoCall";
+import BannedAppeal from "../pages/bannedAppeal";
+import MatchPage from "../pages/matchPage";
+import VideoCall from "../pages/videoCall";
 
 // Protect routes that require an account.
 function ProtectedRoute({ children }) {
