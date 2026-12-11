@@ -49,6 +49,19 @@ const typeStyle = {
     bg: "rgba(239, 83, 80, 0.18)",
     color: "#ef5350",
   },
+  appeal_accepted: {
+    icon: <CheckCircleOutline />,
+    title: "Appeal Accepted",
+    bg: "rgba(79, 188, 144, 0.18)",
+    color: "#4fbc90",
+  },
+
+  appeal_rejected: {
+    icon: <CancelOutlined />,
+    title: "Appeal Rejected",
+    bg: "rgba(239, 83, 80, 0.18)",
+    color: "#ef5350",
+  },
 };
 
 const fallbackStyle = {
@@ -279,9 +292,12 @@ useEffect(() => {
                           color: "#c8c8e0",
                           wordBreak: "break-word",
                           cursor:
-                            n.type === "mention" ||
-                            n.type === "comment" ||
-                            n.senderUsername
+                            ["mention", "comment"].includes(n.type) ||
+                            [
+                              "friend_request",
+                              "friend_accepted",
+                              "friend_declined",
+                            ].includes(n.type)
                               ? "pointer"
                               : "default",
                           "&:hover": {
@@ -291,13 +307,20 @@ useEffect(() => {
                         }}
                         onClick={() => {
                           if (
-                            (n.type === "mention" || n.type === "comment") &&
+                            ["mention", "comment"].includes(n.type) &&
                             n.postId
                           ) {
                             navigate(`/post/${n.postId}/comments`, {
                               state: { commentId: n.commentId },
                             });
-                          } else if (n.senderUsername) {
+                          } else if (
+                            [
+                              "friend_request",
+                              "friend_accepted",
+                              "friend_declined",
+                            ].includes(n.type) &&
+                            n.senderUsername
+                          ) {
                             navigate(`/profile/${n.senderUsername}`);
                           }
                         }}

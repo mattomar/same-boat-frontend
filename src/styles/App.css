@@ -31,3 +31,29 @@ body {
   z-index: 1;
   min-height: 100vh;
 }
+
+
+/* TABLETS */
+@media (max-width: 900px) {
+  .app-content {
+    padding: 0 12px;
+  }
+}
+
+/* MOBILE */
+@media (max-width: 600px) {
+  html,
+  body,
+  #root {
+    width: 100%;
+    overflow-x: hidden;
+  }
+
+  .app-content {
+    padding: 0 8px;
+  }
+
+  .background-video {
+    object-fit: cover;
+  }
+}

@@ -607,43 +607,59 @@ useEffect(() => {
         <Divider sx={{ borderColor: "#555", mb: 3, mt: 3 }} />
 
         {/* Posts Section */}
-        <Box mt={4}>
-          {isOwnProfile && (
-            <CreatePostForm categories={categoryList} userId={userProfile.id} />
-          )}
-
-          <Typography
-            variant="h6"
-            color="white"
-            mb={3}
-            mt={3}
-            textAlign="center"
-          >
-            Posts
-          </Typography>
-
-          {postsLoading ? (
-            <Box display="flex" justifyContent="center" mt={3}>
-              <CircularProgress />
-            </Box>
-          ) : postsError ? (
-            <Typography color="error" textAlign="center">
-              {postsError}
+        {userProfile.isBanned ? (
+          <Box mt={4}>
+            <Typography
+              variant="h6"
+              color="error"
+              textAlign="center"
+              sx={{ py: 4 }}
+            >
+              This account has been suspended.
             </Typography>
-          ) : posts.length > 0 ? (
-            <Grid container spacing={2}>
-              {posts.map((post) => (
-                <Grid item xs={12} sm={6} md={4} key={post.id}>
-                  <PostCard post={post} />
-                </Grid>
-              ))}
-            </Grid>
-          ) : (
-            <Typography variant="body2" color="gray" textAlign="center">
-              No posts yet.
+          </Box>
+        ) : (
+          <Box mt={4}>
+            {isOwnProfile && (
+              <CreatePostForm
+                categories={categoryList}
+                userId={userProfile.id}
+              />
+            )}
+
+            <Typography
+              variant="h6"
+              color="white"
+              mb={3}
+              mt={3}
+              textAlign="center"
+            >
+              Posts
             </Typography>
-          )}
-        </Box>
+
+            {postsLoading ? (
+              <Box display="flex" justifyContent="center" mt={3}>
+                <CircularProgress />
+              </Box>
+            ) : postsError ? (
+              <Typography color="error" textAlign="center">
+                {postsError}
+              </Typography>
+            ) : posts.length > 0 ? (
+              <Grid container spacing={2}>
+                {posts.map((post) => (
+                  <Grid item xs={12} sm={6} md={4} key={post.id}>
+                    <PostCard post={post} />
+                  </Grid>
+                ))}
+              </Grid>
+            ) : (
+              <Typography variant="body2" color="gray" textAlign="center">
+                No posts yet.
+              </Typography>
+            )}
+          </Box>
+        )}
       </Container>
 
       {/* Report Account Dialog */}

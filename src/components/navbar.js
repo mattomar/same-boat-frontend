@@ -1,5 +1,21 @@
 import React, { useState, useEffect } from "react";
-import { Box, Link, ClickAwayListener, Badge, Button } from "@mui/material";
+import {
+  Box,
+  Link,
+  ClickAwayListener,
+  Badge,
+  Button,
+  Drawer,
+  IconButton,
+  List,
+  ListItem,
+  ListItemButton,
+  ListItemText,
+  useMediaQuery,
+} from "@mui/material";
+
+import MenuIcon from "@mui/icons-material/Menu";
+import CloseIcon from "@mui/icons-material/Close";
 import { Link as RouterLink, useNavigate, useLocation } from "react-router-dom";
 
 import UserSearch from "../components/userSearch";
@@ -37,6 +53,8 @@ function Navbar() {
   const [openSearch, setOpenSearch] = useState(false);
   const [unreadNotifications, setUnreadNotifications] = useState(0);
   const [unreadMessages, setUnreadMessages] = useState(0);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const isMobile = useMediaQuery("(max-width: 899.95px)");
 
   const navigate = useNavigate();
   const location = useLocation();
@@ -126,8 +144,6 @@ function Navbar() {
 
     fetchNotifications();
     const interval = setInterval(fetchNotifications, 15000);
-    console.log("Stored username:", localStorage.getItem("username"));
-    console.log("Stored userId:", localStorage.getItem("userId"));
 
     return () => {
       active = false;
@@ -153,6 +169,11 @@ function Navbar() {
 
   const handleLogout = () => {
     logoutUser();
+  };
+
+  const closeMenu = () => {
+    setMobileMenuOpen(false);
+    setOpenSearch(false);
   };
 
   const badgeStyle = {
@@ -182,28 +203,190 @@ function Navbar() {
     },
   };
 
+  const searchFieldStyle = {
+    "& input": { color: "#fff", backgroundColor: "#222" },
+    "& input::placeholder": { color: "#aaa", opacity: 1 },
+    "& label": { color: "#ccc" },
+    "& .MuiOutlinedInput-root": {
+      color: "#fff",
+      backgroundColor: "#222",
+      "& fieldset": { borderColor: "#666" },
+      "&:hover fieldset": { borderColor: "#fff" },
+      "&.Mui-focused fieldset": { borderColor: "#baffd0" },
+    },
+    "& .MuiTypography-root": {
+      color: "#fff",
+      textShadow: "0 0 5px rgba(255,255,255,0.4)",
+    },
+    "& a": { color: "#fff" },
+    "& button": { color: "#fff" },
+  };
+
+  /* MOBILE: centered logo + side menu */
+  if (isMobile) {
+    const menuItems = [
+      { label: "Home", path: "/" },
+      ...(isLoggedIn
+        ? [
+            { label: "Community", path: "/community" },
+            {
+              label: "My Profile",
+              path: `/profile/${localStorage.getItem("username")}`,
+            },
+            {
+              label: "Notifications",
+              path: "/notifications",
+              count: unreadNotifications,
+            },
+            { label: "Messages", path: "/messages", count: unreadMessages },
+            { label: "Settings", path: "/settings" },
+            ...(isAdmin ? [{ label: "Admin", path: "/admin" }] : []),
+          ]
+        : [{ label: "Login", path: "/login" }]),
+    ];
+
+    return (
+      <Box
+        sx={{
+          position: "relative",
+          zIndex: 1100,
+          width: "100%",
+          boxSizing: "border-box",
+          display: "flex",
+          justifyContent: "center",
+          alignItems: "center",
+          py: 1,
+        }}
+      >
+        <IconButton
+          aria-label="Open menu"
+          onClick={() => setMobileMenuOpen(true)}
+          sx={{ position: "absolute", left: 12, color: "#fff" }}
+        >
+          <Badge
+            variant="dot"
+            color="error"
+            invisible={unreadNotifications + unreadMessages === 0}
+          >
+            <MenuIcon fontSize="large" />
+          </Badge>
+        </IconButton>
+
+        <Box component={RouterLink} to="/" sx={{ display: "flex" }}>
+          <Box
+            component="img"
+            src={Logo}
+            alt="Same Boat"
+            sx={{
+              width: 150,
+              height: 84,
+              objectFit: "contain",
+              filter: `
+                drop-shadow(0 0 3px rgba(255,255,255,0.8))
+                drop-shadow(0 0 9px rgba(255,255,255,0.55))
+                drop-shadow(0 0 20px rgba(79,188,144,0.45))
+              `,
+            }}
+          />
+        </Box>
+
+        <Drawer
+          anchor="left"
+          open={mobileMenuOpen}
+          onClose={closeMenu}
+          PaperProps={{
+            sx: {
+              width: 280,
+              background: "rgba(15,15,30,0.98)",
+              color: "#fff",
+              p: 2,
+            },
+          }}
+        >
+          <IconButton
+            aria-label="Close menu"
+            onClick={closeMenu}
+            sx={{ color: "#fff", alignSelf: "flex-end" }}
+          >
+            <CloseIcon />
+          </IconButton>
+
+          <List>
+            {menuItems.map((item) => (
+              <ListItem key={item.label} disablePadding>
+                <ListItemButton
+                  component={RouterLink}
+                  to={item.path}
+                  selected={location.pathname === item.path}
+                  onClick={closeMenu}
+                  sx={{ borderRadius: 2 }}
+                >
+                  <ListItemText primary={item.label} />
+                  {item.count > 0 && (
+                    <Badge
+                      badgeContent={item.count}
+                      color="error"
+                      max={99}
+                      sx={{ mr: 1.5 }}
+                    />
+                  )}
+                </ListItemButton>
+              </ListItem>
+            ))}
+
+            {isLoggedIn && (
+              <>
+                <ListItem disablePadding>
+                  <ListItemButton
+                    onClick={() => setOpenSearch((prev) => !prev)}
+                    sx={{ borderRadius: 2 }}
+                  >
+                    <ListItemText primary="Search" />
+                  </ListItemButton>
+                </ListItem>
+
+                {openSearch && (
+                  <Box sx={{ p: 1, ...searchFieldStyle }}>
+                    <UserSearch onClose={closeMenu} />
+                  </Box>
+                )}
+
+                <ListItem disablePadding>
+                  <ListItemButton
+                    onClick={() => {
+                      closeMenu();
+                      handleLogout();
+                    }}
+                    sx={{ borderRadius: 2 }}
+                  >
+                    <ListItemText primary="Logout" />
+                  </ListItemButton>
+                </ListItem>
+              </>
+            )}
+          </List>
+        </Drawer>
+      </Box>
+    );
+  }
+
+  /* DESKTOP: glass navbar */
   return (
     <Box
       sx={{
         position: "relative",
         zIndex: 2000,
-
         width: "calc(100% - 40px)",
         maxWidth: "1500px",
         mx: "auto",
         mt: 2,
-        px: { xs: 2, md: 3 },
+        px: 3,
         py: 0,
         boxSizing: "border-box",
-
         display: "grid",
-        gridTemplateColumns: {
-          xs: "1fr",
-          md: "minmax(0, 1fr) auto minmax(0, 1fr)",
-        },
+        gridTemplateColumns: "minmax(0, 1fr) auto minmax(0, 1fr)",
         alignItems: "center",
         gap: 2,
-
         background: "rgba(15, 15, 30, 0.32)",
         backdropFilter: "blur(16px)",
         WebkitBackdropFilter: "blur(16px)",
@@ -220,12 +403,10 @@ function Navbar() {
         sx={{
           display: "flex",
           alignItems: "center",
-          justifyContent: { xs: "center", md: "flex-start" },
+          justifyContent: "flex-start",
           flexWrap: "wrap",
-          gap: { xs: 2, md: 2.5 },
+          gap: 2.5,
           minWidth: 0,
-          gridColumn: { xs: "1", md: "1" },
-          gridRow: { xs: "2", md: "1" },
         }}
       >
         <Link component={RouterLink} to="/" underline="none" sx={navLinkStyle}>
@@ -233,17 +414,16 @@ function Navbar() {
         </Link>
 
         {isLoggedIn && (
-          <Link
-            component={RouterLink}
-            to="/community"
-            underline="none"
-            sx={navLinkStyle}
-          >
-            Community
-          </Link>
-        )}
-        {isLoggedIn && (
           <>
+            <Link
+              component={RouterLink}
+              to="/community"
+              underline="none"
+              sx={navLinkStyle}
+            >
+              Community
+            </Link>
+
             <Link
               component={RouterLink}
               to={`/profile/${localStorage.getItem("username")}`}
@@ -278,30 +458,7 @@ function Navbar() {
                       width: 300,
                       zIndex: 999,
                       boxShadow: "0 0 18px rgba(255,255,255,0.12)",
-                      "& input": {
-                        color: "#fff",
-                        backgroundColor: "#222",
-                      },
-                      "& input::placeholder": {
-                        color: "#aaa",
-                        opacity: 1,
-                      },
-                      "& label": {
-                        color: "#ccc",
-                      },
-                      "& .MuiOutlinedInput-root": {
-                        color: "#fff",
-                        backgroundColor: "#222",
-                        "& fieldset": { borderColor: "#666" },
-                        "&:hover fieldset": { borderColor: "#fff" },
-                        "&.Mui-focused fieldset": { borderColor: "#baffd0" },
-                      },
-                      "& .MuiTypography-root": {
-                        color: "#fff",
-                        textShadow: "0 0 5px rgba(255,255,255,0.4)",
-                      },
-                      "& a": { color: "#fff" },
-                      "& button": { color: "#fff" },
+                      ...searchFieldStyle,
                     }}
                   >
                     <UserSearch onClose={() => setOpenSearch(false)} />
@@ -322,8 +479,6 @@ function Navbar() {
           justifyContent: "center",
           alignItems: "center",
           textDecoration: "none",
-          gridColumn: { xs: "1", md: "2" },
-          gridRow: { xs: "1", md: "1" },
         }}
       >
         <Box
@@ -337,18 +492,18 @@ function Navbar() {
             objectPosition: "center",
             display: "block",
             filter: `
-    drop-shadow(0 0 3px rgba(255,255,255,0.8))
-    drop-shadow(0 0 8px rgba(255,255,255,0.5))
-    drop-shadow(0 0 16px rgba(255,255,255,0.25))
-  `,
+              drop-shadow(0 0 3px rgba(255,255,255,0.8))
+              drop-shadow(0 0 8px rgba(255,255,255,0.5))
+              drop-shadow(0 0 16px rgba(255,255,255,0.25))
+            `,
             transition: "transform 0.3s ease, filter 0.3s ease",
             "&:hover": {
               transform: "scale(1.04)",
               filter: `
-      drop-shadow(0 0 4px rgba(255,255,255,0.9))
-      drop-shadow(0 0 11px rgba(255,255,255,0.65))
-      drop-shadow(0 0 22px rgba(79,188,144,0.45))
-    `,
+                drop-shadow(0 0 4px rgba(255,255,255,0.9))
+                drop-shadow(0 0 11px rgba(255,255,255,0.65))
+                drop-shadow(0 0 22px rgba(79,188,144,0.45))
+              `,
             },
           }}
         />
@@ -359,12 +514,10 @@ function Navbar() {
         sx={{
           display: "flex",
           alignItems: "center",
-          justifyContent: { xs: "center", md: "flex-end" },
+          justifyContent: "flex-end",
           flexWrap: "wrap",
-          gap: { xs: 2, md: 2.5 },
+          gap: 2.5,
           minWidth: 0,
-          gridColumn: { xs: "1", md: "3" },
-          gridRow: { xs: "3", md: "1" },
         }}
       >
         {isLoggedIn && (

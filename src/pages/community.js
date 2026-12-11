@@ -1,12 +1,27 @@
 import React, { useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { fetchCategories } from "../store/categorySlice";
-import { Box, Button, Typography, Grid, CircularProgress } from "@mui/material";
+import {
+  Box,
+  Button,
+  Typography,
+  Stack,
+  CircularProgress,
+} from "@mui/material";
 
 import PostCard from "../components/postCard";
-import Header from "../components/header";
 import CreatePostForm from "../components/CreatePostForm";
+import { fetchCategories } from "../store/categorySlice";
 import { fetchAllPosts, fetchPostsByCategory } from "../store/postSlice";
+
+const stateBoxStyle = {
+  minHeight: 250,
+  display: "flex",
+  flexDirection: "column",
+  justifyContent: "center",
+  alignItems: "center",
+  textAlign: "center",
+  gap: 1,
+};
 
 const CategoryTabs = () => {
   const dispatch = useDispatch();
@@ -14,77 +29,80 @@ const CategoryTabs = () => {
   const { items: categories, status: categoryStatus } = useSelector(
     (state) => state.category,
   );
-
   const { posts, loading, error } = useSelector((state) => state.posts);
 
-const [selectedCategory, setSelectedCategory] = useState("all");  
+  const [selectedCategory, setSelectedCategory] = useState("all");
 
   useEffect(() => {
     dispatch(fetchCategories());
   }, [dispatch]);
 
+  useEffect(() => {
+    if (selectedCategory === "all") {
+      dispatch(fetchAllPosts());
+    } else if (selectedCategory) {
+      dispatch(fetchPostsByCategory(selectedCategory));
+    }
+  }, [selectedCategory, dispatch]);
 
-
-useEffect(() => {
-  if (selectedCategory === "all") {
-    dispatch(fetchAllPosts());
-  } else if (selectedCategory) {
-    dispatch(fetchPostsByCategory(selectedCategory));
+  if (categoryStatus !== "succeeded") {
+    return (
+      <Box
+        sx={{
+          display: "flex",
+          justifyContent: "center",
+          alignItems: "center",
+          minHeight: "50vh",
+        }}
+      >
+        <CircularProgress sx={{ color: "#00e5ff" }} />
+      </Box>
+    );
   }
-}, [selectedCategory, dispatch]);
+
+  const tabs = [
+    { id: "all", name: "All" },
+    ...categories.filter((c) => c.name.toLowerCase() !== "all"),
+  ];
 
   return (
-    <>
+    <Box
+      sx={{
+        width: "100%",
+        maxWidth: "1200px",
+        boxSizing: "border-box",
+        mx: "auto",
+        px: { xs: 2, sm: 3 },
+        pt: 3,
+        pb: 5,
+        color: "white",
+      }}
+    >
+      {/* Create Post */}
+      <Box sx={{ width: "100%", maxWidth: "760px", mx: "auto", mb: 3 }}>
+        <CreatePostForm categories={categories} userId={null} />
+      </Box>
 
-      {categoryStatus !== "succeeded" ? (
-        <Box
-          sx={{
-            display: "flex",
-            justifyContent: "center",
-            alignItems: "center",
-            minHeight: "50vh",
-          }}
-        >
-          <CircularProgress sx={{ color: "#00e5ff" }} />
-        </Box>
-      ) : (
-        <Box
-          sx={{
-            width: "100%",
-            maxWidth: "1200px",
-            mx: "auto",
-            px: { xs: 2, sm: 3 },
-            pt: 3,
-            pb: 5,
-            color: "white",
-          }}
-        >
-          {/* Create Post */}
-          <Box
-            sx={{
-              maxWidth: "760px",
-              mx: "auto",
-              mb: 3,
-            }}
-          >
-            <CreatePostForm categories={categories} userId={null} />
-          </Box>
+      {/* Category Navigation */}
+      <Box
+        sx={{
+          display: "flex",
+          justifyContent: "center",
+          alignItems: "center",
+          flexWrap: "wrap",
+          gap: 1,
+          mb: 3,
+          pb: 2,
+          borderBottom: "1px solid rgba(255,255,255,0.1)",
+        }}
+      >
+        {tabs.map((category) => {
+          const selected = selectedCategory === category.id;
 
-          {/* Category Navigation */}
-          <Box
-            sx={{
-              display: "flex",
-              justifyContent: "center",
-              alignItems: "center",
-              gap: 1,
-              mb: 3,
-              pb: 2,
-              flexWrap: "wrap",
-              borderBottom: "1px solid rgba(255,255,255,0.1)",
-            }}
-          >
+          return (
             <Button
-              onClick={() => setSelectedCategory("all")}
+              key={category.id}
+              onClick={() => setSelectedCategory(category.id)}
               variant="text"
               sx={{
                 borderRadius: "20px",
@@ -92,126 +110,58 @@ useEffect(() => {
                 py: 0.8,
                 textTransform: "none",
                 fontSize: "0.85rem",
-                fontWeight: selectedCategory === "all" ? 700 : 500,
-                color:
-                  selectedCategory === "all"
-                    ? "#00e5ff"
-                    : "rgba(255,255,255,0.65)",
-                backgroundColor:
-                  selectedCategory === "all"
-                    ? "rgba(0,229,255,0.09)"
-                    : "transparent",
-                "&:hover": {
-                  backgroundColor: "rgba(0,229,255,0.08)",
-                },
+                fontWeight: selected ? 700 : 500,
+                color: selected ? "#00e5ff" : "rgba(255,255,255,0.65)",
+                backgroundColor: selected
+                  ? "rgba(0,229,255,0.09)"
+                  : "transparent",
+                "&:hover": { backgroundColor: "rgba(0,229,255,0.08)" },
               }}
             >
-              All
+              {category.name}
             </Button>
+          );
+        })}
+      </Box>
 
-            {categories
-              .filter((category) => category.name.toLowerCase() !== "all")
-              .map((category) => {
-                const selected = selectedCategory === category.id;
-
-                return (
-                  <Button
-                    key={category.id}
-                    onClick={() => setSelectedCategory(category.id)}
-                    variant="text"
-                    sx={{
-                      flexShrink: 0,
-                      borderRadius: "20px",
-                      px: 2,
-                      py: 0.8,
-                      textTransform: "none",
-                      fontSize: "0.85rem",
-                      fontWeight: selected ? 700 : 500,
-                      color: selected ? "#00e5ff" : "rgba(255,255,255,0.65)",
-                      backgroundColor: selected
-                        ? "rgba(0,229,255,0.09)"
-                        : "transparent",
-                      "&:hover": {
-                        backgroundColor: "rgba(0,229,255,0.08)",
-                      },
-                    }}
-                  >
-                    {category.name}
-                  </Button>
-                );
-              })}
+      {/* Posts Feed */}
+      <Box sx={{ width: "100%", maxWidth: "760px", mx: "auto" }}>
+        {loading ? (
+          <Box sx={stateBoxStyle}>
+            <CircularProgress sx={{ color: "#00e5ff" }} />
           </Box>
-
-          {/* Posts Feed */}
-          <Box sx={{ maxWidth: "760px", mx: "auto" }}>
-            {loading ? (
-              <Box
-                sx={{
-                  minHeight: 250,
-                  display: "flex",
-                  justifyContent: "center",
-                  alignItems: "center",
-                }}
-              >
-                <CircularProgress sx={{ color: "#00e5ff" }} />
-              </Box>
-            ) : error ? (
-              <Box
-                sx={{
-                  minHeight: 250,
-                  display: "flex",
-                  justifyContent: "center",
-                  alignItems: "center",
-                }}
-              >
-                <Typography sx={{ color: "#ff8a80" }}>
-                  Error: {error}
-                </Typography>
-              </Box>
-            ) : posts.length > 0 ? (
-              <Grid container spacing={2}>
-                {posts.map((post) => (
-                  <Grid item xs={12} key={post.id}>
-                    <PostCard post={post} />
-                  </Grid>
-                ))}
-              </Grid>
-            ) : (
-              <Box
-                sx={{
-                  minHeight: 250,
-                  display: "flex",
-                  flexDirection: "column",
-                  justifyContent: "center",
-                  alignItems: "center",
-                  textAlign: "center",
-                  gap: 1,
-                }}
-              >
-                <Typography
-                  sx={{
-                    color: "rgba(255,255,255,0.9)",
-                    fontSize: "1.1rem",
-                    fontWeight: 600,
-                  }}
-                >
-                  No posts yet
-                </Typography>
-
-                <Typography
-                  sx={{
-                    color: "rgba(255,255,255,0.5)",
-                    fontSize: "0.9rem",
-                  }}
-                >
-                  Be the first to start a conversation.
-                </Typography>
-              </Box>
-            )}
+        ) : error ? (
+          <Box sx={stateBoxStyle}>
+            <Typography sx={{ color: "#ff8a80" }}>Error: {error}</Typography>
           </Box>
-        </Box>
-      )}
-    </>
+        ) : posts.length > 0 ? (
+          <Stack spacing={2}>
+            {posts.map((post) => (
+              <Box key={post.id} sx={{ width: "100%", minWidth: 0 }}>
+                <PostCard post={post} />
+              </Box>
+            ))}
+          </Stack>
+        ) : (
+          <Box sx={stateBoxStyle}>
+            <Typography
+              sx={{
+                color: "rgba(255,255,255,0.9)",
+                fontSize: "1.1rem",
+                fontWeight: 600,
+              }}
+            >
+              No posts yet
+            </Typography>
+            <Typography
+              sx={{ color: "rgba(255,255,255,0.5)", fontSize: "0.9rem" }}
+            >
+              Be the first to start a conversation.
+            </Typography>
+          </Box>
+        )}
+      </Box>
+    </Box>
   );
 };
 

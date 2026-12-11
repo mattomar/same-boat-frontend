@@ -430,15 +430,68 @@ const AdminDashboard = () => {
   }
 
   return (
-    <Box sx={{ p: { xs: 2, md: 4 }, maxWidth: 1400, mx: "auto" }}>
+    <Box
+      sx={{
+        p: { xs: 2, md: 4 },
+        maxWidth: 1400,
+        mx: "auto",
+        minHeight: "50vh",
+        backgroundColor: "#0e0e2c",
+        borderRadius: 3,
+        p: { xs: 2, md: 4 },
+        color: "white",
+        "& .MuiTypography-root": {
+          color: "inherit",
+        },
+        "& .MuiTypography-colorTextSecondary": {
+          color: "rgba(255,255,255,0.6)",
+        },
+        "& .MuiPaper-root": {
+          backgroundColor: "#171735",
+          color: "white",
+          borderColor: "rgba(255,255,255,0.12)",
+        },
+        "& .MuiTableCell-root": {
+          color: "white",
+          borderColor: "rgba(255,255,255,0.12)",
+        },
+        "& .MuiTableCell-head": {
+          color: "#4fbc90",
+          fontWeight: "bold",
+        },
+        "& .MuiInputBase-root": {
+          color: "white",
+        },
+        "& .MuiInputLabel-root": {
+          color: "rgba(255,255,255,0.65)",
+        },
+        "& .MuiOutlinedInput-notchedOutline": {
+          borderColor: "rgba(255,255,255,0.25)",
+        },
+        "& .MuiTabs-indicator": {
+          backgroundColor: "#4fbc90",
+        },
+        "& .MuiTab-root": {
+          color: "rgba(255,255,255,0.65)",
+        },
+        "& .MuiTab-root.Mui-selected": {
+          color: "#4fbc90",
+        },
+        "& .MuiTablePagination-root": {
+          color: "white",
+        },
+        "& .MuiTablePagination-selectIcon": {
+          color: "white",
+        },
+      }}
+    >
+      {" "}
       <Typography variant="h4" fontWeight="bold" sx={{ mb: 1 }}>
         Admin Dashboard
       </Typography>
-
       <Typography color="text.secondary" sx={{ mb: 4 }}>
         Manage users, reports, appeals, and community moderation.
       </Typography>
-
       <Tabs
         value={activeTab}
         onChange={(event, newValue) => setActiveTab(newValue)}
@@ -451,7 +504,6 @@ const AdminDashboard = () => {
         <Tab label="Reports" />
         <Tab label="Appeals" />
       </Tabs>
-
       {/* OVERVIEW */}
       {activeTab === 0 && (
         <Box>
@@ -506,7 +558,6 @@ const AdminDashboard = () => {
           </Box>
         </Box>
       )}
-
       {/* USERS */}
       {activeTab === 1 && (
         <Box>
@@ -663,7 +714,6 @@ const AdminDashboard = () => {
           )}
         </Box>
       )}
-
       {/* REPORTS */}
       {activeTab === 2 && (
         <Box>
@@ -796,7 +846,6 @@ const AdminDashboard = () => {
           )}
         </Box>
       )}
-
       {/* APPEALS */}
       {activeTab === 3 && (
         <Box>
@@ -925,7 +974,6 @@ const AdminDashboard = () => {
           )}
         </Box>
       )}
-
       {/* BAN USER DIALOG */}
       <Dialog
         open={banDialogOpen}
@@ -979,7 +1027,6 @@ const AdminDashboard = () => {
           </Button>
         </DialogActions>
       </Dialog>
-
       {/* REPORT REVIEW AND MODERATION DIALOG */}
       <Dialog
         open={reviewDialogOpen}
@@ -1239,7 +1286,6 @@ const AdminDashboard = () => {
           </Button>
         </DialogActions>
       </Dialog>
-
       {/* APPEAL REVIEW DIALOG */}
       <Dialog
         open={appealDialogOpen}

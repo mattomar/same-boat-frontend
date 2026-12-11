@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { Box, Typography } from "@mui/material";
+import { createPortal } from "react-dom";
 import { motion } from "framer-motion";
 import ThreeDButton from "./startButton";
 import { useNavigate } from "react-router-dom";
@@ -28,7 +29,11 @@ const HeroSection = () => {
   return (
     <Box
       sx={{
-        marginTop: "150px",
+        width: "100%",
+        boxSizing: "border-box",
+        marginTop: { xs: 0, md: "150px" },
+        // 100px = height of the mobile navbar
+        minHeight: { xs: "calc(100svh - 100px)", md: "auto" },
         display: "flex",
         flexDirection: "column",
         alignItems: "center",
@@ -43,8 +48,8 @@ const HeroSection = () => {
           position: "relative",
           width: "100%",
           maxWidth: "1200px",
-          height: "auto",
-          px: 4,
+          boxSizing: "border-box",
+          px: { xs: 2, sm: 4 },
           py: 2,
           overflow: "hidden",
           display: "flex",
@@ -112,29 +117,30 @@ const HeroSection = () => {
             }}
           >
             Chat with strangers without an account, or sign up to create your
-            profile, share posts, discover people, add frineds, and build lasting
-            connections.
+            profile, share posts, discover people, add friends, and build
+            lasting connections.
           </Typography>
-
-
         </motion.div>
 
-        {startTransition && (
-          <motion.div
-            initial={{ clipPath: "circle(0% at 50% 50%)" }}
-            animate={{ clipPath: "circle(150% at 50% 50%)" }}
-            transition={{ delay: 0.8, duration: 1.5, ease: "easeInOut" }}
-            style={{
-              position: "fixed",
-              top: 0,
-              left: 0,
-              width: "100vw",
-              height: "100vh",
-              zIndex: 1000,
-              backgroundColor: "#0e0e2c",
-            }}
-          />
-        )}
+        {startTransition &&
+          // Render on <body> so the circle can cover the navbar
+          createPortal(
+            <motion.div
+              initial={{ clipPath: "circle(0% at 50% 50%)" }}
+              animate={{ clipPath: "circle(150% at 50% 50%)" }}
+              transition={{ delay: 0.8, duration: 1.5, ease: "easeInOut" }}
+              style={{
+                position: "fixed",
+                top: 0,
+                left: 0,
+                width: "100vw",
+                height: "100dvh",
+                zIndex: 2500, // covers the navbar too
+                backgroundColor: "#0e0e2c",
+              }}
+            />,
+            document.body,
+          )}
       </Box>
 
       <Box

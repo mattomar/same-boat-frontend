@@ -804,18 +804,28 @@ const MatchPage = () => {
   // SEARCHING SCREEN
   // --------------------------------
 
+  // Same full-screen behaviour as the chat screen on phones and tablets
+  const fullScreen = {
+    position: { xs: "fixed", lg: "static" },
+    top: 0,
+    left: 0,
+    right: 0,
+    zIndex: 2001,
+    height: { xs: "100dvh", lg: "100vh" },
+    boxSizing: "border-box",
+    display: "flex",
+    flexDirection: "column",
+    justifyContent: "center",
+    alignItems: "center",
+    textAlign: "center",
+    px: 2,
+    bgcolor: "#0e0e2c",
+    color: "#fff",
+  };
+
   if (!socket || !connected) {
     return (
-      <Box
-        sx={{
-          height: "100vh",
-          display: "flex",
-          justifyContent: "center",
-          alignItems: "center",
-          backgroundColor: "#0e0e2c",
-          color: "#fff",
-        }}
-      >
+      <Box sx={fullScreen}>
         <CircularProgress color="inherit" />
       </Box>
     );
@@ -823,22 +833,16 @@ const MatchPage = () => {
 
   if (!room) {
     return (
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ duration: 0.5 }}
-      >
-        <Box
-          sx={{
-            height: "100vh",
+      // The background stays solid; only the content fades in
+      <Box sx={fullScreen}>
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.5 }}
+          style={{
             display: "flex",
             flexDirection: "column",
-            justifyContent: "center",
             alignItems: "center",
-            backgroundColor: "#0e0e2c",
-            color: "#fff",
-            textAlign: "center",
-            px: 2,
           }}
         >
           <Typography variant="h4" sx={{ mb: 2 }}>
@@ -852,12 +856,7 @@ const MatchPage = () => {
           {notice && (
             <Alert
               severity={matchBlocked ? "warning" : "info"}
-              sx={{
-                mb: 3,
-                bgcolor: "#1e1e3f",
-                color: "#fff",
-                maxWidth: 480,
-              }}
+              sx={{ mb: 3, bgcolor: "#1e1e3f", color: "#fff", maxWidth: 480 }}
             >
               {notice}
             </Alert>
@@ -882,54 +881,69 @@ const MatchPage = () => {
           <Button sx={{ mt: 4, color: "#aaa" }} onClick={() => navigate("/")}>
             Leave matchmaking
           </Button>
-        </Box>
-      </motion.div>
+        </motion.div>
+      </Box>
     );
   }
 
   // --------------------------------
+  // --------------------------------
   // CONNECTED CHAT SCREEN
   // --------------------------------
+  // --------------------------------
+  // CONNECTED CHAT SCREEN
+  // --------------------------------
+
+  const primaryButton = {
+    bgcolor: "#4fbc90",
+    color: "#0e0e2c",
+    fontWeight: "bold",
+    "&:hover": { bgcolor: "#3fa87e" },
+  };
 
   return (
     <Box
       sx={{
+        // Mobile: full screen, so no outer padding or navbar gets in the way
+        position: { xs: "fixed", lg: "static" },
+        top: 0,
+        left: 0,
+        right: 0,
+        zIndex: 2001, // above the desktop navbar on tablets
+        height: { xs: "100dvh", lg: "100vh" },
+        boxSizing: "border-box",
         display: "flex",
         flexDirection: "column",
-        height: "100vh",
-        maxHeight: "100vh",
-        p: 2,
+        p: { xs: 0, lg: 2 },
         bgcolor: "#0e0e2c",
         color: "#fff",
       }}
     >
+      {/* HEADER */}
       <Box
         sx={{
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
-          mb: 2,
           gap: 2,
+          px: { xs: 1.5, lg: 0 },
+          py: { xs: 0.75, lg: 0 },
+          mb: { xs: 0, lg: 2 },
         }}
       >
-        <Box>
-          <Typography variant="h5">Chatting with {partnerLabel}</Typography>
-
-          <Typography variant="caption" sx={{ color: "#aaa" }}>
+        <Box sx={{ minWidth: 0 }}>
+          <Typography noWrap sx={{ fontSize: { xs: 16, lg: 24 } }}>
+            Chatting with {partnerLabel}
+          </Typography>
+          <Typography
+            variant="caption"
+            sx={{ color: "#aaa", display: { xs: "none", lg: "block" } }}
+          >
             Connected to a stranger
           </Typography>
         </Box>
 
-        <Button
-          variant="contained"
-          onClick={handleNext}
-          sx={{
-            bgcolor: "#4fbc90",
-            color: "#0e0e2c",
-            fontWeight: "bold",
-            "&:hover": { bgcolor: "#3fa87e" },
-          }}
-        >
+        <Button variant="contained" onClick={handleNext} sx={primaryButton}>
           Next
         </Button>
       </Box>
@@ -937,7 +951,7 @@ const MatchPage = () => {
       {notice && (
         <Alert
           severity="info"
-          sx={{ mb: 2, bgcolor: "#1e1e3f", color: "#fff" }}
+          sx={{ mb: { xs: 0, lg: 2 }, bgcolor: "#1e1e3f", color: "#fff" }}
           onClose={() => setNotice("")}
         >
           {notice}
@@ -946,188 +960,162 @@ const MatchPage = () => {
 
       {revealPanel()}
 
+      {/* VIDEO: takes most of the screen on mobile */}
       {videoSession && (
-        <MatchVideo
-          serverUrl={videoSession.serverUrl}
-          token={videoSession.token}
-        />
+        <Box
+          sx={{
+            flex: { xs: "1 1 0", lg: "0 0 auto" },
+            minHeight: 0,
+            "@media (max-width: 1199.95px)": {
+              "& > *": { width: "100%", height: "100%", margin: 0 },
+              "& video": {
+                width: "100% !important",
+                height: "100% !important",
+                objectFit: "cover",
+              },
+            },
+          }}
+        >
+          <MatchVideo
+            serverUrl={videoSession.serverUrl}
+            token={videoSession.token}
+          />
+        </Box>
       )}
 
+      {/* CHAT: small strip on mobile when video is on */}
       <Box
         sx={{
-          flexGrow: 1,
+          flex: {
+            xs: videoSession ? "0 0 24%" : "1 1 0",
+            sm: videoSession ? "0 0 18%" : "1 1 0",
+            lg: "1 1 0",
+          },
+          minHeight: 0,
           overflowY: "auto",
-          p: 2,
-          borderRadius: 2,
-          bgcolor: "#1e1e3f",
-          boxShadow: 2,
+          // column-reverse keeps the newest message in view
           display: "flex",
-          flexDirection: "column",
+          flexDirection: "column-reverse",
+          p: { xs: 1, lg: 2 },
+          borderRadius: { xs: 0, lg: 2 },
+          bgcolor: "#1e1e3f",
         }}
       >
-        {messages.map((msg, i) => {
-          if (msg.type === "system") {
+        <Box sx={{ mb: "auto" }}>
+          {messages.map((msg, i) => {
+            if (msg.type === "system") {
+              return (
+                <Box key={i} sx={{ textAlign: "center", mb: 1 }}>
+                  <Box
+                    sx={{
+                      display: "inline-block",
+                      maxWidth: "90%",
+                      bgcolor: "rgba(79, 188, 144, 0.12)",
+                      border: "1px solid rgba(79, 188, 144, 0.35)",
+                      borderRadius: 3,
+                      px: 2,
+                      py: 1,
+                    }}
+                  >
+                    <Typography variant="body2" sx={{ color: "#4fbc90" }}>
+                      {msg.message}
+                    </Typography>
+
+                    {msg.friendRequestId && !msg.handled && (
+                      <Box
+                        sx={{
+                          display: "flex",
+                          justifyContent: "center",
+                          gap: 1,
+                          mt: 1,
+                        }}
+                      >
+                        <Button
+                          size="small"
+                          variant="contained"
+                          disabled={msg.processing}
+                          onClick={() => respondFriendRequest(msg, true)}
+                          sx={{ ...primaryButton, textTransform: "none" }}
+                        >
+                          {msg.processing ? "Please wait..." : "Accept"}
+                        </Button>
+                        <Button
+                          size="small"
+                          variant="outlined"
+                          disabled={msg.processing}
+                          onClick={() => respondFriendRequest(msg, false)}
+                          sx={{
+                            color: "#ff8a80",
+                            borderColor: "rgba(255, 138, 128, 0.6)",
+                            textTransform: "none",
+                          }}
+                        >
+                          Decline
+                        </Button>
+                      </Box>
+                    )}
+                  </Box>
+                </Box>
+              );
+            }
+
+            const isOwn = msg.sender === socket.id;
+
             return (
               <Box
                 key={i}
                 sx={{
                   display: "flex",
-                  justifyContent: "center",
-                  mb: 2,
+                  justifyContent: isOwn ? "flex-end" : "flex-start",
+                  mb: 0.75,
                 }}
               >
                 <Box
                   sx={{
-                    width: "fit-content",
-                    maxWidth: "90%",
-                    minWidth: 220,
-                    textAlign: "center",
-                    bgcolor: "rgba(79, 188, 144, 0.12)",
-                    border: "1px solid rgba(79, 188, 144, 0.35)",
-                    borderRadius: 3,
-                    px: 2.5,
-                    py: 1.5,
+                    maxWidth: { xs: "80%", lg: "70%" },
+                    bgcolor: isOwn ? "#4fbc90" : "#2c2c55",
+                    px: 1.5,
+                    py: 0.5,
+                    borderRadius: 2,
+                    overflowWrap: "anywhere",
                   }}
                 >
-                  <Typography
-                    variant="body2"
-                    sx={{
-                      color: "#4fbc90",
-                      textAlign: "center",
-                      mb: msg.friendRequestId && !msg.handled ? 1.5 : 0,
-                    }}
-                  >
-                    {msg.message}
+                  <Typography variant="caption" sx={{ fontWeight: "bold" }}>
+                    {isOwn ? "You" : partnerLabel}
                   </Typography>
-
-                  {msg.friendRequestId && !msg.handled && (
-                    <Box
-                      sx={{
-                        display: "flex",
-                        justifyContent: "center",
-                        gap: 1,
-                      }}
-                    >
-                      <Button
-                        size="small"
-                        variant="contained"
-                        disabled={msg.processing}
-                        onClick={() => respondFriendRequest(msg, true)}
-                        sx={{
-                          bgcolor: "#4fbc90",
-                          color: "#0e0e2c",
-                          textTransform: "none",
-                          fontWeight: 600,
-                          "&:hover": { bgcolor: "#3fa87e" },
-                        }}
-                      >
-                        {msg.processing ? "Please wait..." : "Accept"}
-                      </Button>
-
-                      <Button
-                        size="small"
-                        variant="outlined"
-                        disabled={msg.processing}
-                        onClick={() => respondFriendRequest(msg, false)}
-                        sx={{
-                          color: "#ff8a80",
-                          borderColor: "rgba(255, 138, 128, 0.6)",
-                          textTransform: "none",
-                          "&:hover": {
-                            borderColor: "#ff8a80",
-                            bgcolor: "rgba(255, 138, 128, 0.1)",
-                          },
-                        }}
-                      >
-                        Decline
-                      </Button>
-                    </Box>
-                  )}
+                  <Typography variant="body2">{msg.message}</Typography>
                 </Box>
               </Box>
             );
-          }
+          })}
 
-          const isOwn = msg.sender === socket.id;
-
-          return (
-            <Box
-              key={i}
-              sx={{
-                display: "flex",
-                justifyContent: isOwn ? "flex-end" : "flex-start",
-                mb: 1,
-              }}
-            >
-              <Box
-                sx={{
-                  maxWidth: "70%",
-                  bgcolor: isOwn ? "#4fbc90" : "#2c2c55",
-                  color: "#fff",
-                  px: 2,
-                  py: 1,
-                  borderRadius: 2,
-                  borderTopRightRadius: isOwn ? 0 : 2,
-                  borderTopLeftRadius: isOwn ? 2 : 0,
-                  boxShadow: 1,
-                }}
-              >
-                <Typography
-                  variant="body2"
-                  sx={{ fontWeight: "bold", mb: 0.5 }}
-                >
-                  {isOwn ? "You" : partnerLabel}
-                </Typography>
-
-                <Typography variant="body1">{msg.message}</Typography>
-              </Box>
-            </Box>
-          );
-        })}
-
-        {isTyping && (
-          <Box
-            sx={{
-              display: "flex",
-              justifyContent: "flex-start",
-              mb: 1,
-              maxWidth: "40%",
-            }}
-          >
-            <Box
-              sx={{
-                bgcolor: "#2c2c55",
-                color: "#ccc",
-                px: 2,
-                py: 1,
-                borderRadius: 2,
-                borderTopLeftRadius: 0,
-                boxShadow: 1,
-                fontStyle: "italic",
-                fontSize: "0.9rem",
-                userSelect: "none",
-              }}
+          {isTyping && (
+            <Typography
+              variant="caption"
+              sx={{ color: "#ccc", fontStyle: "italic" }}
             >
               {partnerLabel} is typing...
-            </Box>
-          </Box>
-        )}
+            </Typography>
+          )}
+        </Box>
       </Box>
 
+      {/* INPUT */}
       <Box
         sx={{
           display: "flex",
           alignItems: "center",
-          mt: 2,
           gap: 1,
-          p: 1.5,
+          p: 1,
+          pb: "calc(8px + env(safe-area-inset-bottom, 0px))",
+          mt: { xs: 0, lg: 2 },
           bgcolor: "#1e1e3f",
-          borderRadius: 2,
-          boxShadow: 2,
+          borderRadius: { xs: 0, lg: 2 },
         }}
       >
         <TextField
           fullWidth
+          size="small"
           value={input}
           onChange={handleInputChange}
           onKeyDown={(e) => {
@@ -1137,7 +1125,6 @@ const MatchPage = () => {
             }
           }}
           placeholder="Type a message..."
-          variant="outlined"
           InputProps={{
             sx: {
               bgcolor: "#2c2c55",
@@ -1148,25 +1135,12 @@ const MatchPage = () => {
             },
           }}
         />
-
-        <Button
-          variant="contained"
-          onClick={sendMessage}
-          sx={{
-            height: "56px",
-            px: 3,
-            bgcolor: "#4fbc90",
-            color: "#0e0e2c",
-            "&:hover": {
-              bgcolor: "#3fa87e",
-            },
-          }}
-        >
+        <Button variant="contained" onClick={sendMessage} sx={primaryButton}>
           Send
         </Button>
       </Box>
     </Box>
   );
-};
+};;
 
 export default MatchPage;
