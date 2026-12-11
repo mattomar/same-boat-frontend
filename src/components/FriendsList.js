@@ -40,7 +40,7 @@ const FriendsList = ({ username }) => {
 
         const token = localStorage.getItem("token");
 
-        const response = await fetch(`${API_URL}/friends/list/${username}`, {
+        const response = await fetch(`${API_URL}/api/friends/list/${username}`, {
           headers: {
             Authorization: `Bearer ${token}`,
           },
