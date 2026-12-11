@@ -154,23 +154,19 @@ useEffect(() => {
    }
  };
 
-  if (loading) {
-    return (
-      <>
-        <Header />
-
-        <Box
-          sx={{
-            display: "flex",
-            justifyContent: "center",
-            mt: 8,
-          }}
-        >
-          <CircularProgress sx={{ color: ACCENT }} />
-        </Box>
-      </>
-    );
-  }
+if (loading) {
+  return (
+    <Box
+      sx={{
+        display: "flex",
+        justifyContent: "center",
+        mt: 8,
+      }}
+    >
+      <CircularProgress sx={{ color: ACCENT }} />
+    </Box>
+  );
+}
 
   return (
     <>

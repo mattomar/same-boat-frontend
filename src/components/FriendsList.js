@@ -20,7 +20,7 @@ import { useNavigate } from "react-router-dom";
 
 import API_URL from "../utils/serverUrl";
 
-const FriendsList = ({ userId }) => {
+const FriendsList = ({ username }) => {
   const navigate = useNavigate();
 
   const [friends, setFriends] = useState([]);
@@ -29,7 +29,7 @@ const FriendsList = ({ userId }) => {
   const [dialogOpen, setDialogOpen] = useState(false);
 
   useEffect(() => {
-    if (!userId) return;
+    if (!username) return;
 
     let cancelled = false;
 
@@ -40,7 +40,7 @@ const FriendsList = ({ userId }) => {
 
         const token = localStorage.getItem("token");
 
-        const response = await fetch(`${API_URL}/friends/list/${userId}`, {
+        const response = await fetch(`${API_URL}/friends/list/${username}`, {
           headers: {
             Authorization: `Bearer ${token}`,
           },
@@ -72,7 +72,7 @@ const FriendsList = ({ userId }) => {
     return () => {
       cancelled = true;
     };
-  }, [userId]);
+  }, [username]);
 
 const handleFriendClick = (username) => {
   setDialogOpen(false);
