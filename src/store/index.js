@@ -4,7 +4,7 @@ import postReducer from "./postSlice"
 import categoryReducer from "./categorySlice"
 import commentsReducer from "./commentSlice"
 import friendReducer from "./friendSlice";
-
+import appDataReducer from "../appDataSlice";
 const store = configureStore({
   reducer: {
     user: userReducer,
@@ -12,6 +12,7 @@ const store = configureStore({
     category: categoryReducer,
     comments: commentsReducer,
     friends: friendReducer,
+    appData: appDataReducer,
   },
 });
 

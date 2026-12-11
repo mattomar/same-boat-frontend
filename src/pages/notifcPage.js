@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from "react";
+import React, { useEffect, useState, useRef } from "react";
 import {
   Box,
   Typography,
@@ -10,14 +10,18 @@ import {
   Divider,
 } from "@mui/material";
 import { useNavigate } from "react-router-dom";
+import { useDispatch, useSelector } from "react-redux";
 
 import {
-  getNotifications,
   acceptFriendRequest,
   declineFriendRequest,
   markAllNotificationsRead,
 } from "../utils/api";
+
+import { updateNotification, setNotifications } from "../appDataSlice";
+
 import { formatTimestamp } from "../utils/dmFormat";
+
 import {
   PersonAddAlt1,
   CheckCircleOutline,
@@ -27,9 +31,6 @@ import {
 
 const ACCENT = "#4fbc90";
 const ACCENT_DARK = "#3fa87e";
-
-// Shared in-memory cache survives page navigation.
-const notificationCache = new Map();
 
 const typeStyle = {
   friend_request: {
@@ -76,69 +77,78 @@ const senderNameOf = (n) =>
 
 const Notifications = () => {
   const navigate = useNavigate();
+  const dispatch = useDispatch();
+
+  const notifications = useSelector((state) => state.appData.notifications);
+
+  const status = useSelector((state) => state.appData.status);
+  const appDataError = useSelector((state) => state.appData.error);
+  const initializedForUser = useSelector(
+    (state) => state.appData.initializedForUser,
+  );
 
   const currentUserId = localStorage.getItem("userId");
-  const cacheKey = currentUserId || "unknown";
 
-  const cached = notificationCache.get(cacheKey);
-
-  const [notifications, setNotifications] = useState(
-    cached?.notifications || [],
-  );
-  const [loading, setLoading] = useState(!cached?.loaded);
   const [error, setError] = useState("");
   const [busyId, setBusyId] = useState(null);
 
-  const saveNotifications = useCallback(
-    (next) => {
-      setNotifications(next);
-      notificationCache.set(cacheKey, {
-        notifications: next,
-        loaded: true,
-      });
-    },
-    [cacheKey],
-  );
+  // Prevent repeated mark-as-read requests for the same user.
+  const readHandledForUser = useRef(null);
 
-  const loadNotifications = useCallback(async () => {
-    try {
-      const data = await getNotifications();
-      const list = Array.isArray(data) ? data : [];
-
-      const hasUnread = list.some((n) => !n.isRead);
-
-      if (hasUnread) {
-        await markAllNotificationsRead();
-      }
-
-      const readList = list.map((n) => ({
-        ...n,
-        isRead: true,
-      }));
-
-      saveNotifications(readList);
-      setError("");
-    } catch (err) {
-      setError(err?.message || "Could not load notifications.");
-    } finally {
-      setLoading(false);
-    }
-  }, [saveNotifications]);
-
+  // ======================================
+  // AUTHENTICATION
+  // ======================================
   useEffect(() => {
     if (!localStorage.getItem("token")) {
       navigate("/login");
+    }
+  }, [navigate]);
+
+  // ======================================
+  // MARK NOTIFICATIONS AS READ
+  // ======================================
+  useEffect(() => {
+    if (
+      status !== "succeeded" ||
+      !currentUserId ||
+      initializedForUser !== currentUserId
+    ) {
       return;
     }
 
-    // Only fetch on the first visit.
-    if (!notificationCache.get(cacheKey)?.loaded) {
-      loadNotifications();
-    } else {
-      setLoading(false);
+    if (readHandledForUser.current === currentUserId) {
+      return;
     }
-  }, [cacheKey, loadNotifications, navigate]);
 
+    readHandledForUser.current = currentUserId;
+
+    const markAsRead = async () => {
+      const hasUnread = notifications.some((n) => !n.isRead);
+
+      if (!hasUnread) return;
+
+      try {
+        await markAllNotificationsRead();
+
+        dispatch(
+          setNotifications(
+            notifications.map((n) => ({
+              ...n,
+              isRead: true,
+            })),
+          ),
+        );
+      } catch (err) {
+        setError(err?.message || "Could not mark notifications as read.");
+      }
+    };
+
+    markAsRead();
+  }, [status, currentUserId, initializedForUser, notifications, dispatch]);
+
+  // ======================================
+  // ACCEPT FRIEND REQUEST
+  // ======================================
   const handleAccept = async (notification) => {
     if (busyId === notification.id) return;
 
@@ -151,18 +161,14 @@ const Notifications = () => {
         res?.notificationMessage ||
         `You accepted ${senderNameOf(notification)}'s friend request`;
 
-      saveNotifications(
-        notifications.map((n) =>
-          n.id === notification.id
-            ? {
-                ...n,
-                type: "friend_accepted",
-                message,
-                handled: true,
-                isRead: true,
-              }
-            : n,
-        ),
+      dispatch(
+        updateNotification({
+          id: notification.id,
+          type: "friend_accepted",
+          message,
+          handled: true,
+          isRead: true,
+        }),
       );
     } catch (err) {
       setError(err?.message || "Failed to accept friend request.");
@@ -171,6 +177,9 @@ const Notifications = () => {
     }
   };
 
+  // ======================================
+  // DECLINE FRIEND REQUEST
+  // ======================================
   const handleDecline = async (notification) => {
     if (busyId === notification.id) return;
 
@@ -183,18 +192,14 @@ const Notifications = () => {
         res?.notificationMessage ||
         `You declined ${senderNameOf(notification)}'s friend request`;
 
-      saveNotifications(
-        notifications.map((n) =>
-          n.id === notification.id
-            ? {
-                ...n,
-                type: "friend_declined",
-                message,
-                handled: true,
-                isRead: true,
-              }
-            : n,
-        ),
+      dispatch(
+        updateNotification({
+          id: notification.id,
+          type: "friend_declined",
+          message,
+          handled: true,
+          isRead: true,
+        }),
       );
     } catch (err) {
       setError(err?.message || "Failed to decline friend request.");
@@ -202,6 +207,11 @@ const Notifications = () => {
       setBusyId(null);
     }
   };
+
+  // ======================================
+  // LOADING
+  // ======================================
+  const loading = status === "idle" || status === "loading";
 
   if (loading) {
     return (
@@ -217,6 +227,28 @@ const Notifications = () => {
     );
   }
 
+  if (status === "failed" && notifications.length === 0) {
+    return (
+      <Box
+        sx={{
+          maxWidth: 650,
+          mx: "auto",
+          mt: 4,
+          px: 3,
+          py: 3,
+          color: "white",
+        }}
+      >
+        <Typography sx={{ color: "#ff8a80" }}>
+          {appDataError || "Could not load notifications."}
+        </Typography>
+      </Box>
+    );
+  }
+
+  // ======================================
+  // UI
+  // ======================================
   return (
     <Box
       sx={{

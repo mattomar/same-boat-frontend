@@ -260,11 +260,11 @@ useEffect(() => {
     try {
       const token = localStorage.getItem("token");
 
-      const res = await fetch(`${API_URL}/friends/status/${userProfile.id}`, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      });
+    const res = await fetch(`${API_URL}/api/friends/status/${userProfile.id}`, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    });
 
       if (!res.ok) {
         throw new Error("Could not fetch friend status");

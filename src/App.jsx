@@ -13,6 +13,7 @@ import IncomingCallNotification from "./components/IncomingCallNotification";
 
 import backgroundVideo from "./assets/bg1.mp4";
 import Header from "./components/header";
+import AppDataInitializer from "./components/AppDataInitializer";
 
 
 
@@ -44,6 +45,7 @@ function App() {
 
           <div className="app-content">
             <SocketProvider>
+              <AppDataInitializer />
               <IncomingCallNotification />
               <AppRoutes />
             </SocketProvider>

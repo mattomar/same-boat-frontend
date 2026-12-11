@@ -1,0 +1,192 @@
+import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
+import axios from "axios";
+
+import API_URL from "./utils/serverUrl";
+import {
+  getNotifications,
+  getConversations,
+  getIncomingMessageRequests,
+  getOutgoingMessageRequests,
+} from "./utils/api";
+
+// ======================================
+// INITIAL APP DATA FETCH
+// ======================================
+export const fetchInitialAppData = createAsyncThunk(
+  "appData/fetchInitial",
+  async (_, { rejectWithValue }) => {
+    try {
+      const token = localStorage.getItem("token");
+      const username = localStorage.getItem("username");
+
+      if (!token || !username) {
+        throw new Error("Authentication information is missing.");
+      }
+
+      const headers = {
+        Authorization: `Bearer ${token}`,
+      };
+
+      const [
+        notifications,
+        conversations,
+        incomingRequests,
+        outgoingRequests,
+        friendsResponse,
+      ] = await Promise.all([
+        getNotifications(),
+        getConversations(),
+        getIncomingMessageRequests(),
+        getOutgoingMessageRequests(),
+        axios.get(
+          `${API_URL}/api/friends/list/${encodeURIComponent(username)}`,
+          { headers },
+        ),
+      ]);
+
+      return {
+        notifications: Array.isArray(notifications) ? notifications : [],
+        conversations: Array.isArray(conversations) ? conversations : [],
+        incomingRequests: Array.isArray(incomingRequests)
+          ? incomingRequests
+          : [],
+        outgoingRequests: Array.isArray(outgoingRequests)
+          ? outgoingRequests
+          : [],
+        friends: Array.isArray(friendsResponse.data)
+          ? friendsResponse.data
+          : [],
+      };
+    } catch (error) {
+      return rejectWithValue(
+        error?.response?.data?.message ||
+          error?.message ||
+          "Failed to initialize app data.",
+      );
+    }
+  },
+  {
+    condition: (_, { getState }) => {
+      const { status, initializedForUser } = getState().appData;
+      const currentUserId = localStorage.getItem("userId");
+
+      if (status === "loading") return false;
+
+      if (status === "succeeded" && initializedForUser === currentUserId) {
+        return false;
+      }
+
+      return true;
+    },
+  },
+);
+
+// ======================================
+// INITIAL STATE
+// ======================================
+const initialState = {
+  notifications: [],
+  conversations: [],
+  incomingRequests: [],
+  outgoingRequests: [],
+  friends: [],
+
+  status: "idle",
+  error: null,
+  initializedForUser: null,
+  activeRequestId: null,
+};
+
+// ======================================
+// SLICE
+// ======================================
+const appDataSlice = createSlice({
+  name: "appData",
+  initialState,
+
+  reducers: {
+    // Notifications
+    setNotifications: (state, action) => {
+      state.notifications = action.payload;
+    },
+
+    updateNotification: (state, action) => {
+      const updated = action.payload;
+
+      state.notifications = state.notifications.map((notification) =>
+        String(notification.id) === String(updated.id)
+          ? { ...notification, ...updated }
+          : notification,
+      );
+    },
+
+    // Conversations
+    setConversations: (state, action) => {
+      state.conversations = action.payload;
+    },
+
+    // Message requests
+    setIncomingRequests: (state, action) => {
+      state.incomingRequests = action.payload;
+    },
+
+    setOutgoingRequests: (state, action) => {
+      state.outgoingRequests = action.payload;
+    },
+
+    // Friends
+    setFriends: (state, action) => {
+      state.friends = action.payload;
+    },
+
+    // Clear authenticated data on logout
+    resetAppData: () => initialState,
+  },
+
+  extraReducers: (builder) => {
+    builder
+      .addCase(fetchInitialAppData.pending, (state, action) => {
+        state.status = "loading";
+        state.error = null;
+        state.activeRequestId = action.meta.requestId;
+      })
+
+      .addCase(fetchInitialAppData.fulfilled, (state, action) => {
+        // Ignore responses from requests that are no longer active.
+        if (state.activeRequestId !== action.meta.requestId) return;
+
+        state.status = "succeeded";
+        state.error = null;
+
+        state.notifications = action.payload.notifications;
+        state.conversations = action.payload.conversations;
+        state.incomingRequests = action.payload.incomingRequests;
+        state.outgoingRequests = action.payload.outgoingRequests;
+        state.friends = action.payload.friends;
+
+        state.initializedForUser = localStorage.getItem("userId");
+        state.activeRequestId = null;
+      })
+
+      .addCase(fetchInitialAppData.rejected, (state, action) => {
+        // Ignore failures from requests that are no longer active.
+        if (state.activeRequestId !== action.meta.requestId) return;
+
+        state.status = "failed";
+        state.error = action.payload || action.error.message;
+        state.activeRequestId = null;
+      });
+  },
+});
+
+export const {
+  setNotifications,
+  updateNotification,
+  setConversations,
+  setIncomingRequests,
+  setOutgoingRequests,
+  setFriends,
+  resetAppData,
+} = appDataSlice.actions;
+
+export default appDataSlice.reducer;
