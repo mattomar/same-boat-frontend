@@ -9,8 +9,10 @@ import { io } from "socket.io-client";
 import { getDmSocket } from "../utils/dmSocket";
 import { getIncomingCalls } from "../utils/api";
 import { useDispatch } from "react-redux";
-import { addNotification } from "../appDataSlice";
-
+import {
+  addNotification,
+  updateConversationFromMessage,
+} from "../appDataSlice";
 
 import API_URL from "../utils/serverUrl";
 const SocketContext = createContext(null);
@@ -92,6 +94,21 @@ newSocket.auth = {
 
     // Reuse the shared authenticated /dm connection.
     const dmSocket = getDmSocket();
+    const handleConversationUpdated = (data) => {
+      if (data?.action !== "message_created") return;
+
+      const currentUserId = localStorage.getItem("userId");
+
+      dispatch(
+        updateConversationFromMessage({
+          conversationId: data.conversationId,
+          lastMessage: data.lastMessage,
+          currentUserId,
+        }),
+      );
+    };
+
+    dmSocket.on("dm:conversation:updated", handleConversationUpdated);
 
     if (!dmSocket) {
       return () => {
@@ -217,6 +234,7 @@ newSocket.auth = {
       dmSocket.off("video-call:missed", handleMissed);
       dmSocket.off("connect", loadIncomingCalls);
       newSocket.off("notification:new", handleNewNotification);
+      dmSocket.off("dm:conversation:updated", handleConversationUpdated);
     };
   }, []);
 

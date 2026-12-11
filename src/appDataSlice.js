@@ -153,6 +153,35 @@ const appDataSlice = createSlice({
         conversation.unreadCount = 0;
       }
     },
+    updateConversationFromMessage: (state, action) => {
+      const { conversationId, lastMessage, currentUserId } = action.payload;
+
+      if (!conversationId || !lastMessage) return;
+
+      const conversation = state.conversations.find(
+        (c) => String(c.id) === String(conversationId),
+      );
+
+      if (!conversation) return;
+
+    conversation.lastMessage = lastMessage;
+
+conversation.lastMessage = lastMessage;
+
+if (lastMessage.createdAt) {
+  conversation.updatedAt = lastMessage.createdAt;
+}
+
+// Only increment unread count for messages sent by someone else.
+if (String(lastMessage.senderId) !== String(currentUserId)) {
+  conversation.unreadCount = (conversation.unreadCount || 0) + 1;
+}
+
+      // Move the conversation with the newest message to the top.
+      state.conversations.sort(
+        (a, b) => new Date(b.updatedAt || 0) - new Date(a.updatedAt || 0),
+      );
+    },
 
     // DM message cache
     setConversationMessages: (state, action) => {
@@ -272,7 +301,8 @@ export const {
   setOutgoingRequests,
   setFriends,
   resetAppData,
-  setConversationRead
+  setConversationRead,
+  updateConversationFromMessage
 } = appDataSlice.actions;
 
 export default appDataSlice.reducer;
