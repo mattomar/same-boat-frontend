@@ -2,8 +2,7 @@ import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
 import { createPostApi } from "../utils/api";
 import axios from "axios";
 
-const API_URL = "http://localhost:3079";
-
+import API_URL from "../utils/serverUrl";
 const authConfig = () => ({
   headers: {
     Authorization: `Bearer ${localStorage.getItem("token")}`,

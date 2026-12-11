@@ -38,7 +38,7 @@ import { useNavigate } from "react-router-dom";
 import CommentInput from "../components/commentInput";
 import CommentList from "../components/commentList";
 
-const API_URL = "http://localhost:3079/api";
+import API_URL from "../utils/serverUrl";
 
 const REPORT_REASONS = [
   "Spam",

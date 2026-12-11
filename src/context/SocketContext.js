@@ -10,7 +10,7 @@ import { getDmSocket } from "../utils/dmSocket";
 import { getIncomingCalls } from "../utils/api";
 
 
-
+import API_URL from "../utils/serverUrl";
 const SocketContext = createContext(null);
 
 const getBrowserId = () => {
@@ -28,12 +28,12 @@ const getMatchSocket = () => {
   if (!globalThis.__sameBoatMatchSocket) {
     const token = localStorage.getItem("token");
 
-    globalThis.__sameBoatMatchSocket = io("http://localhost:3079", {
-      auth: {
-        token,
-        browserId: getBrowserId(),
-      },
-    });
+globalThis.__sameBoatMatchSocket = io(API_URL, {
+  auth: {
+    token,
+    browserId: getBrowserId(),
+  },
+});
   }
 
   return globalThis.__sameBoatMatchSocket;

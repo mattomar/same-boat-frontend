@@ -23,7 +23,7 @@ import Logo from "../assets/logo.png";
 import { getUnreadNotificationCount, getConversations } from "../utils/api";
 import { logoutUser } from "../utils/auth";
 
-const API_URL = "http://localhost:3079/api";
+import API_URL from "../utils/serverUrl";
 
 const navLinkStyle = {
   fontSize: "1rem",

@@ -25,7 +25,7 @@ import { fetchComments, postComment } from "../store/commentSlice";
 import { fetchUserProfile } from "../store/userSlice";
 import { useNavigate, useLocation } from "react-router-dom";
 
-const API_URL = "http://localhost:3079/api";
+import API_URL from "../utils/serverUrl";
 
 const reportReasons = [
   "Spam",

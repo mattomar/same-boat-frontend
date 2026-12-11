@@ -45,7 +45,7 @@ import { fetchCategories, checkBlockStatus } from "../utils/api";
 import EditProfileDialog from "../components/profile/EditProfileDialog";
 import FriendsList from "../components/FriendsList";
 
-const API_URL = "http://localhost:3079/api";
+import API_URL from "../utils/serverUrl";
 
 const reportReasons = [
   "Spam",

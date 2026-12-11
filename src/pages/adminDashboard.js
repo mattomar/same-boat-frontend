@@ -25,7 +25,7 @@ import {
 } from "@mui/material";
 import axios from "axios";
 
-const API_URL = "http://localhost:3079/api";
+import API_URL from "../utils/serverUrl";
 
 const AdminDashboard = () => {
   const [activeTab, setActiveTab] = useState(0);

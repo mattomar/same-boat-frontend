@@ -1,6 +1,6 @@
 import { io } from "socket.io-client";
 
-const API_URL = "http://localhost:3079";
+import API_URL from "../utils/serverUrl";
 
 // One shared, JWT-authenticated connection to the "/dm" namespace.
 // Random chat keeps using SocketProvider on the default namespace, untouched.

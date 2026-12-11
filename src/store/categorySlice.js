@@ -2,12 +2,11 @@ import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 import axios from "axios";
 
 
-const BASE_URL = "http://localhost:3079"; // ← adjust if deploying
-
+import API_URL from "../utils/serverUrl";
 export const fetchCategories = createAsyncThunk(
     "categories/fetchAll",
     async () => {
-      const response = await axios.get(`${BASE_URL}/posts/categories`);
+      const response = await axios.get(`${API_URL}/posts/categories`);
       return response.data;
     }
   );

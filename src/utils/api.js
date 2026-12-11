@@ -1,7 +1,7 @@
 import axios from "axios";
 import { logoutUser } from "./auth";
 
-const API_URL = "http://localhost:3079";
+import API_URL from "../utils/serverUrl";
 
 // Sign up API
 export const signUp = async (formData) => {

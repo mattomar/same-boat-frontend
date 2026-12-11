@@ -1,7 +1,7 @@
 import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
 import axios from "axios";
 
-const API_URL = "http://localhost:3079";
+import API_URL from "../utils/serverUrl";
 
 // FETCH USER PROFILE
 export const fetchUserProfile = createAsyncThunk(
