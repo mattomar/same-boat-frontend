@@ -9,21 +9,37 @@ const authConfig = () => ({
   },
 });
 
+
+const fetchFeed = async (url, rejectWithValue) => {
+  try {
+    const response = await axios.get(url, authConfig());
+    return response.data;
+  } catch (err) {
+    return rejectWithValue(
+      err.response?.data?.message || "Failed to fetch posts",
+    );
+  }
+};
+
 // Fetch posts by category
 export const fetchPostsByCategory = createAsyncThunk(
   "posts/fetchByCategory",
   async (categoryId, { rejectWithValue }) => {
-    try {
-      const response = await axios.get(
-        `${API_URL}/posts/category/${categoryId}`,
-        authConfig(),
+    return fetchFeed(
+      `${API_URL}/posts/category/${categoryId}`,
+      rejectWithValue,
+    );
+  },
+  {
+    condition: (categoryId, { getState }) => {
+      const state = getState().posts;
+      const key = String(categoryId);
+
+      return (
+        state.feedStatus[key] !== "loading" &&
+        state.feedStatus[key] !== "succeeded"
       );
-      return response.data;
-    } catch (err) {
-      return rejectWithValue(
-        err.response?.data?.message || "Failed to fetch category posts",
-      );
-    }
+    },
   },
 );
 
@@ -31,16 +47,20 @@ export const fetchPostsByCategory = createAsyncThunk(
 export const fetchAllPosts = createAsyncThunk(
   "posts/fetchAll",
   async (_, { rejectWithValue }) => {
-    try {
-      const response = await axios.get(`${API_URL}/posts/all`, authConfig());
-      return response.data;
-    } catch (err) {
-      return rejectWithValue(
-        err.response?.data?.message || "Failed to fetch all posts",
+    return fetchFeed(`${API_URL}/posts/all`, rejectWithValue);
+  },
+  {
+    condition: (_, { getState }) => {
+      const state = getState().posts;
+
+      return (
+        state.feedStatus.all !== "loading" &&
+        state.feedStatus.all !== "succeeded"
       );
-    }
+    },
   },
 );
+
 
 // Fetch posts by user
 export const fetchPostsByUser = createAsyncThunk(
@@ -57,6 +77,40 @@ export const fetchPostsByUser = createAsyncThunk(
         err.response?.data?.message || "Failed to fetch user posts",
       );
     }
+  },
+);
+
+export const fetchProfilePosts = createAsyncThunk(
+  "posts/fetchProfilePosts",
+  async ({ userId }, { rejectWithValue }) => {
+    try {
+      const response = await axios.get(
+        `${API_URL}/posts/user/${userId}`,
+        authConfig(),
+      );
+
+      return {
+        userId: String(userId),
+        posts: response.data,
+      };
+    } catch (error) {
+      return rejectWithValue(
+        error.response?.data?.message || "Failed to fetch profile posts",
+      );
+    }
+  },
+  {
+    condition: ({ userId, force = false }, { getState }) => {
+      if (force) return true;
+
+      const state = getState().posts;
+      const key = String(userId);
+
+      return (
+        state.userPostsStatus[key] !== "loading" &&
+        state.userPostsStatus[key] !== "succeeded"
+      );
+    },
   },
 );
 
@@ -122,6 +176,16 @@ const postSlice = createSlice({
     error: null,
     postLoading: false,
     postError: null,
+
+    // Community feed cache
+    feedCache: {},
+    feedStatus: {},
+    feedError: {},
+
+    // Separate profile cache
+    userPostsById: {},
+    userPostsStatus: {},
+    userPostsError: {},
   },
 
   reducers: {},
@@ -129,31 +193,55 @@ const postSlice = createSlice({
   extraReducers: (builder) => {
     builder
       // Fetch category posts
-      .addCase(fetchPostsByCategory.pending, (state) => {
+      .addCase(fetchPostsByCategory.pending, (state, action) => {
+        const key = String(action.meta.arg);
+
+        state.feedStatus[key] = "loading";
+        state.feedError[key] = null;
         state.loading = true;
         state.error = null;
         state.posts = [];
       })
       .addCase(fetchPostsByCategory.fulfilled, (state, action) => {
+        const key = String(action.meta.arg);
+
+        state.feedCache[key] = action.payload;
+        state.feedStatus[key] = "succeeded";
+        state.feedError[key] = null;
+
         state.loading = false;
         state.posts = action.payload;
       })
       .addCase(fetchPostsByCategory.rejected, (state, action) => {
+        const key = String(action.meta.arg);
+
+        state.feedStatus[key] = "failed";
+        state.feedError[key] = action.payload || action.error.message;
+
         state.loading = false;
         state.error = action.payload || action.error.message;
       })
 
       // Fetch ALL posts
       .addCase(fetchAllPosts.pending, (state) => {
+        state.feedStatus.all = "loading";
+        state.feedError.all = null;
         state.loading = true;
         state.error = null;
         state.posts = [];
       })
       .addCase(fetchAllPosts.fulfilled, (state, action) => {
+        state.feedCache.all = action.payload;
+        state.feedStatus.all = "succeeded";
+        state.feedError.all = null;
+
         state.loading = false;
         state.posts = action.payload;
       })
       .addCase(fetchAllPosts.rejected, (state, action) => {
+        state.feedStatus.all = "failed";
+        state.feedError.all = action.payload || action.error.message;
+
         state.loading = false;
         state.error = action.payload || action.error.message;
       })
@@ -173,6 +261,27 @@ const postSlice = createSlice({
         state.error = action.payload || action.error.message;
       })
 
+      // Fetch profile posts
+      .addCase(fetchProfilePosts.pending, (state, action) => {
+        const userId = String(action.meta.arg.userId);
+
+        state.userPostsStatus[userId] = "loading";
+        state.userPostsError[userId] = null;
+      })
+      .addCase(fetchProfilePosts.fulfilled, (state, action) => {
+        const { userId, posts } = action.payload;
+
+        state.userPostsById[userId] = posts;
+        state.userPostsStatus[userId] = "succeeded";
+        state.userPostsError[userId] = null;
+      })
+      .addCase(fetchProfilePosts.rejected, (state, action) => {
+        const userId = String(action.meta.arg.userId);
+
+        state.userPostsStatus[userId] = "failed";
+        state.userPostsError[userId] = action.payload || action.error.message;
+      })
+
       // Fetch single post
       .addCase(fetchPostById.pending, (state) => {
         state.postLoading = true;
@@ -181,8 +290,10 @@ const postSlice = createSlice({
       .addCase(fetchPostById.fulfilled, (state, action) => {
         state.postLoading = false;
 
+        const postId = String(action.payload.id);
+
         const existingIndex = state.posts.findIndex(
-          (post) => String(post.id) === String(action.payload.id),
+          (post) => String(post.id) === postId,
         );
 
         if (existingIndex !== -1) {
@@ -190,6 +301,28 @@ const postSlice = createSlice({
         } else {
           state.posts.push(action.payload);
         }
+
+        // Update the post in cached feeds
+        Object.keys(state.feedCache).forEach((key) => {
+          const feed = state.feedCache[key] || [];
+          const index = feed.findIndex((post) => String(post.id) === postId);
+
+          if (index !== -1) {
+            feed[index] = action.payload;
+          }
+        });
+
+        // Update cached profile posts
+        Object.keys(state.userPostsById).forEach((userId) => {
+          const profilePosts = state.userPostsById[userId] || [];
+          const profileIndex = profilePosts.findIndex(
+            (post) => String(post.id) === postId,
+          );
+
+          if (profileIndex !== -1) {
+            profilePosts[profileIndex] = action.payload;
+          }
+        });
       })
       .addCase(fetchPostById.rejected, (state, action) => {
         state.postLoading = false;
@@ -198,9 +331,25 @@ const postSlice = createSlice({
 
       // Delete post
       .addCase(deletePost.fulfilled, (state, action) => {
+        const deletedPostId = String(action.payload);
+
         state.posts = state.posts.filter(
-          (post) => String(post.id) !== String(action.payload),
+          (post) => String(post.id) !== deletedPostId,
         );
+
+        // Remove from every cached feed
+        Object.keys(state.feedCache).forEach((key) => {
+          state.feedCache[key] = (state.feedCache[key] || []).filter(
+            (post) => String(post.id) !== deletedPostId,
+          );
+        });
+
+        // Remove from cached profile posts
+        Object.keys(state.userPostsById).forEach((userId) => {
+          state.userPostsById[userId] = (
+            state.userPostsById[userId] || []
+          ).filter((post) => String(post.id) !== deletedPostId);
+        });
       })
       .addCase(deletePost.rejected, (state, action) => {
         state.error = action.payload || action.error.message;

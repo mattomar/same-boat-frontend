@@ -15,7 +15,7 @@ import { useDispatch } from "react-redux";
 import {
   createPost,
   fetchPostsByCategory,
-  fetchPostsByUser,
+  fetchProfilePosts,
 } from "../store/postSlice";
 import { PhotoCamera, Gif, YouTube, Add, Close } from "@mui/icons-material";
 import GiphyPicker from "../components/giphyPicker";
@@ -79,11 +79,16 @@ const CreatePostForm = ({ categories, userId }) => {
     try {
       const result = await dispatch(createPost(formData)).unwrap();
 
-      if (userId) {
-        await dispatch(fetchPostsByUser(userId));
-      } else {
-        await dispatch(fetchPostsByCategory(finalForm.categoryId));
-      }
+if (userId) {
+  await dispatch(
+    fetchProfilePosts({
+      userId,
+      force: true,
+    }),
+  ).unwrap();
+} else {
+  await dispatch(fetchPostsByCategory(finalForm.categoryId)).unwrap();
+}
 
       console.log("✅ Post created:", result);
 

@@ -17,67 +17,38 @@ import {
 } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
 import { useNavigate } from "react-router-dom";
+import { useDispatch, useSelector } from "react-redux";
 
-import API_URL from "../utils/serverUrl";
+import { fetchProfileFriends } from "../store/friendSlice";
 
 const FriendsList = ({ username }) => {
   const navigate = useNavigate();
+  const dispatch = useDispatch();
 
-  const [friends, setFriends] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
   const [dialogOpen, setDialogOpen] = useState(false);
+
+  const friends = useSelector(
+    (state) => state.friends.profileFriendsByUsername[username] || [],
+  );
+
+  const loading = useSelector(
+    (state) => state.friends.profileFriendsStatus[username] === "loading",
+  );
+
+  const error = useSelector(
+    (state) => state.friends.profileFriendsError[username] || "",
+  );
 
   useEffect(() => {
     if (!username) return;
 
-    let cancelled = false;
+    dispatch(fetchProfileFriends(username));
+  }, [dispatch, username]);
 
-    const fetchFriends = async () => {
-      try {
-        setLoading(true);
-        setError("");
-
-        const token = localStorage.getItem("token");
-
-        const response = await fetch(`${API_URL}/api/friends/list/${username}`, {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        });
-
-        if (!response.ok) {
-          throw new Error("Could not load friends.");
-        }
-
-        const data = await response.json();
-
-        if (!cancelled) {
-          setFriends(Array.isArray(data) ? data : []);
-        }
-      } catch (err) {
-        if (!cancelled) {
-          console.error("Error fetching friends:", err);
-          setError("Could not load friends.");
-        }
-      } finally {
-        if (!cancelled) {
-          setLoading(false);
-        }
-      }
-    };
-
-    fetchFriends();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [username]);
-
-const handleFriendClick = (username) => {
-  setDialogOpen(false);
-  navigate(`/profile/${username}`);
-};
+  const handleFriendClick = (friendUsername) => {
+    setDialogOpen(false);
+    navigate(`/profile/${friendUsername}`);
+  };
 
   const visibleFriends = friends.slice(0, 3);
 

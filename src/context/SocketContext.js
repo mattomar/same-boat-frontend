@@ -8,6 +8,8 @@ import React, {
 import { io } from "socket.io-client";
 import { getDmSocket } from "../utils/dmSocket";
 import { getIncomingCalls } from "../utils/api";
+import { useDispatch } from "react-redux";
+import { addNotification } from "../appDataSlice";
 
 
 import API_URL from "../utils/serverUrl";
@@ -44,7 +46,7 @@ export const SocketProvider = ({ children }) => {
   const [incomingCall, setIncomingCall] = useState(null);
   const [outgoingCall, setOutgoingCall] = useState(null);
   const [acceptedCall, setAcceptedCall] = useState(null);
-
+const dispatch = useDispatch();
   // Prevent dismissed calls from reappearing.
   const dismissedCallIds = useRef(new Set());
 
@@ -58,6 +60,11 @@ export const SocketProvider = ({ children }) => {
 
   useEffect(() => {
 const newSocket = getMatchSocket();
+const handleNewNotification = (notification) => {
+  dispatch(addNotification(notification));
+};
+
+newSocket.on("notification:new", handleNewNotification);
 
 setSocket(newSocket);
     newSocket.on("connect", () => {
@@ -92,6 +99,7 @@ newSocket.auth = {
 
         window.removeEventListener("auth:login", handleAuthChange);
         window.removeEventListener("auth:logout", handleAuthChange);
+        newSocket.off("notification:new", handleNewNotification);
       };
     }
 
@@ -208,6 +216,7 @@ newSocket.auth = {
       dmSocket.off("video-call:ended", handleEnded);
       dmSocket.off("video-call:missed", handleMissed);
       dmSocket.off("connect", loadIncomingCalls);
+      newSocket.off("notification:new", handleNewNotification);
     };
   }, []);
 

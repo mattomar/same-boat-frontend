@@ -1,9 +1,8 @@
 import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
 import axios from "axios";
-
 import API_URL from "../utils/serverUrl";
 
-// Fetch comments for a post
+// Fetch comments only when they aren't already cached.
 export const fetchComments = createAsyncThunk(
   "comments/fetchComments",
   async (postId, { rejectWithValue }) => {
@@ -17,7 +16,7 @@ export const fetchComments = createAsyncThunk(
       });
 
       return {
-        postId,
+        postId: String(postId),
         comments: response.data,
       };
     } catch (err) {
@@ -25,6 +24,20 @@ export const fetchComments = createAsyncThunk(
         err.response?.data?.message || "Failed to fetch comments",
       );
     }
+  },
+  {
+    condition: (postId, { getState }) => {
+      const key = String(postId);
+      const status = getState().comments.statusByPost[key];
+
+      // Don't repeat an active or successful request.
+      if (status === "loading" || status === "succeeded") {
+        return false;
+      }
+
+      // Failed requests can be retried.
+      return true;
+    },
   },
 );
 
@@ -37,10 +50,7 @@ export const postComment = createAsyncThunk(
 
       const response = await axios.post(
         `${API_URL}/posts/${postId}/comments`,
-        {
-          content,
-          parentId,
-        },
+        { content, parentId },
         {
           headers: {
             Authorization: `Bearer ${token}`,
@@ -50,7 +60,7 @@ export const postComment = createAsyncThunk(
 
       return {
         ...response.data,
-        postId,
+        postId: String(postId),
       };
     } catch (err) {
       return rejectWithValue(
@@ -73,7 +83,7 @@ export const deleteComment = createAsyncThunk(
         },
       });
 
-      return { commentId, postId };
+      return { commentId, postId: String(postId) };
     } catch (err) {
       return rejectWithValue(
         err.response?.data?.message || "Failed to delete comment",
@@ -119,6 +129,7 @@ const commentsSlice = createSlice({
 
   initialState: {
     commentsByPost: {},
+    statusByPost: {},
     loading: false,
     error: null,
   },
@@ -129,18 +140,29 @@ const commentsSlice = createSlice({
     builder
 
       // Fetch comments
-      .addCase(fetchComments.pending, (state) => {
+      .addCase(fetchComments.pending, (state, action) => {
+        const key = String(action.meta.arg);
+
+        state.statusByPost[key] = "loading";
         state.loading = true;
         state.error = null;
       })
 
       .addCase(fetchComments.fulfilled, (state, action) => {
-        state.loading = false;
+        const { postId, comments } = action.payload;
 
-        state.commentsByPost[action.payload.postId] = action.payload.comments;
+        state.commentsByPost[postId] = comments;
+        state.statusByPost[postId] = "succeeded";
+        state.loading = false;
+        state.error = null;
       })
 
       .addCase(fetchComments.rejected, (state, action) => {
+        const key = String(action.meta.arg);
+
+        if (action.meta.condition) return;
+
+        state.statusByPost[key] = "failed";
         state.loading = false;
         state.error = action.payload || action.error.message;
       })
@@ -148,7 +170,7 @@ const commentsSlice = createSlice({
       // Create comment or reply
       .addCase(postComment.fulfilled, (state, action) => {
         const newComment = action.payload;
-        const postId = newComment.postId;
+        const postId = String(newComment.postId);
 
         if (!state.commentsByPost[postId]) {
           state.commentsByPost[postId] = [];

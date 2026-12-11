@@ -1,10 +1,9 @@
 import React, { useEffect, useState, useCallback } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { fetchUserProfile } from "../store/userSlice";
-import { fetchPostsByUser } from "../store/postSlice";
+import { fetchProfilePosts } from "../store/postSlice";
 import { useParams } from "react-router-dom";
 import { useSocket } from "../context/SocketContext";
-import { setFriendStatus as setReduxFriendStatus } from "../store/friendSlice";
 
 import {
   CircularProgress,
@@ -41,9 +40,14 @@ import FriendButton from "../components/friendButton";
 import MessageButton from "../components/messageButton";
 import BlockButton from "../components/blockButton";
 
-import { fetchCategories, checkBlockStatus } from "../utils/api";
+import { fetchCategories } from "../store/categorySlice";
 import EditProfileDialog from "../components/profile/EditProfileDialog";
 import FriendsList from "../components/FriendsList";
+import { fetchBlockStatus } from "../store/blockSlice";
+import {
+  setFriendStatus as setReduxFriendStatus,
+  fetchProfileFriendStatus,
+} from "../store/friendSlice";
 
 import API_URL from "../utils/serverUrl";
 
@@ -116,14 +120,8 @@ const Profile = () => {
 
   const currentUserId = localStorage.getItem("userId");
 
-  const [friendStatus, setFriendStatus] = useState("none");
-  const [requestId, setRequestId] = useState(null);
-  const [categoryList, setCategoryList] = useState([]);
-
-const [blockStatusLoading, setBlockStatusLoading] = useState(true);
-  const [blockStatusError, setBlockStatusError] = useState(false);
-  const [isBlocked, setIsBlocked] = useState(false);
-
+const categoryList = useSelector((state) => state.category.items);
+const categoryStatus = useSelector((state) => state.category.status);
   const [profileMenuAnchor, setProfileMenuAnchor] = useState(null);
   const profileMenuOpen = Boolean(profileMenuAnchor);
 
@@ -144,61 +142,67 @@ const [blockStatusLoading, setBlockStatusLoading] = useState(true);
   const { loading: profileLoading, error: profileError } = useSelector(
     (state) => state.user,
   );
+  const profilePosts = useSelector((state) =>
+    userProfile?.id
+      ? state.posts.userPostsById[String(userProfile.id)] || []
+      : [],
+  );
 
-  const posts = useSelector((state) => state.posts.posts);
-  const postsLoading = useSelector((state) => state.posts.loading);
-  const postsError = useSelector((state) => state.posts.error);
+  const blockStatus = useSelector((state) =>
+    userProfile?.id ? state.blocks.byUserId[String(userProfile.id)] : null,
+  );
+
+  const blockStatusRequest = useSelector((state) =>
+    userProfile?.id
+      ? state.blocks.status[String(userProfile.id)] || "idle"
+      : "idle",
+  );
+
+  const blockStatusLoading =
+    !isOwnProfile &&
+    Boolean(userProfile?.id) &&
+    (blockStatusRequest === "idle" || blockStatusRequest === "loading");
+
+  const blockStatusError = !isOwnProfile && blockStatusRequest === "failed";
+
+  const isBlocked = !isOwnProfile && Boolean(blockStatus?.isBlocked);
+
+  const profilePostsStatus = useSelector((state) =>
+    userProfile?.id
+      ? state.posts.userPostsStatus[String(userProfile.id)] || "idle"
+      : "idle",
+  );
+
+  const profilePostsError = useSelector((state) =>
+    userProfile?.id
+      ? state.posts.userPostsError[String(userProfile.id)] || null
+      : null,
+  );
+
+  const postsLoading = profilePostsStatus === "loading";
+  const postsError = profilePostsError;
+
+  const friendStatus = useSelector((state) =>
+    userProfile?.id
+      ? (state.friends.relations[String(userProfile.id)] ?? "none")
+      : "none",
+  );
+
+  const requestId = useSelector((state) =>
+    userProfile?.id
+      ? (state.friends.friendRequestIds[String(userProfile.id)] ?? null)
+      : null,
+  );
 
   // --------------------------------
   // BLOCK STATUS
   // --------------------------------
 
   useEffect(() => {
-    let cancelled = false;
+    if (!userProfile?.id || isOwnProfile) return;
 
-    const loadBlockStatus = async () => {
-      if (!userProfile?.id) return;
-
-      if (isOwnProfile) {
-        setIsBlocked(false);
-        setBlockStatusError(false);
-        setBlockStatusLoading(false);
-        return;
-      }
-
-      try {
-        setBlockStatusLoading(true);
-        setBlockStatusError(false);
-        setIsBlocked(false);
-
-        const data = await checkBlockStatus(userProfile.id);
-
-        if (cancelled) return;
-
-        const blocked =
-          Boolean(data.blockedByMe) ||
-          Boolean(data.blockedMe) ||
-          Boolean(data.isBlocked);
-
-        setIsBlocked(blocked);
-      } catch (err) {
-        if (!cancelled) {
-          console.error("Error checking block status:", err);
-          setBlockStatusError(true);
-        }
-      } finally {
-        if (!cancelled) {
-          setBlockStatusLoading(false);
-        }
-      }
-    };
-
-    loadBlockStatus();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [userProfile?.id, isOwnProfile]);
+    dispatch(fetchBlockStatus(userProfile.id));
+  }, [dispatch, userProfile?.id, isOwnProfile]);
 
   // --------------------------------
   // FETCH PROFILE
@@ -209,89 +213,54 @@ const [blockStatusLoading, setBlockStatusLoading] = useState(true);
       dispatch(fetchUserProfile(username));
     }
   }, [dispatch, username, userProfile]);
-
   // --------------------------------
-  // FETCH POSTS
+  // FETCH PROFILE POSTS
   // --------------------------------
 
-useEffect(() => {
-  if (
-    userProfile?.id &&
-    !blockStatusLoading &&
-    !blockStatusError &&
-    !isBlocked
-  ) {
-    dispatch(fetchPostsByUser(userProfile.id));
-  }
-}, [
-  dispatch,
-  userProfile?.id,
-  blockStatusLoading,
-  blockStatusError,
-  isBlocked,
-]);
+  useEffect(() => {
+    if (
+      userProfile?.id &&
+      !blockStatusLoading &&
+      !blockStatusError &&
+      !isBlocked
+    ) {
+      dispatch(
+        fetchProfilePosts({
+          userId: userProfile.id,
+        }),
+      );
+    }
+  }, [
+    dispatch,
+    userProfile?.id,
+    blockStatusLoading,
+    blockStatusError,
+    isBlocked,
+  ]);
 
   // --------------------------------
   // FETCH CATEGORIES
   // --------------------------------
 
-  useEffect(() => {
-    const loadCategories = async () => {
-      try {
-        const data = await fetchCategories();
-        setCategoryList(data);
-      } catch (err) {
-        console.error("Error loading categories:", err);
-      }
-    };
+useEffect(() => {
+  if (categoryStatus === "idle" || categoryStatus === "failed") {
+    dispatch(fetchCategories());
+  }
+}, [dispatch, categoryStatus]);
 
-    loadCategories();
-  }, []);
 
+  // --------------------------------
   // --------------------------------
   // FRIEND STATUS
   // --------------------------------
 
-  const refreshFriendStatus = useCallback(async () => {
+  useEffect(() => {
     if (!userProfile?.id || isOwnProfile || isBlocked || blockStatusLoading) {
       return;
     }
 
-    try {
-      const token = localStorage.getItem("token");
-
-    const res = await fetch(`${API_URL}/api/friends/status/${userProfile.id}`, {
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-    });
-
-      if (!res.ok) {
-        throw new Error("Could not fetch friend status");
-      }
-
-      const data = await res.json();
-
-      const status = data.status || "none";
-      const newRequestId = data.requestId || null;
-
-      setFriendStatus(status);
-      setRequestId(newRequestId);
-
-      dispatch(
-        setReduxFriendStatus({
-          userId: userProfile.id,
-          status,
-        }),
-      );
-    } catch (err) {
-      console.error("Error loading friend status:", err);
-    }
-  }, [userProfile?.id, isOwnProfile, isBlocked, blockStatusLoading, dispatch]);
-
-  useEffect(() => {
-    refreshFriendStatus();
-  }, [refreshFriendStatus]);
+    dispatch(fetchProfileFriendStatus(userProfile.id));
+  }, [dispatch, userProfile?.id, isOwnProfile, isBlocked, blockStatusLoading]);
 
   // --------------------------------
   // SOCKET FRIEND EVENTS
@@ -303,13 +272,11 @@ useEffect(() => {
     const onFriendRequestReceived = ({ senderUsername, friendRequestId }) => {
       if (senderUsername !== userProfile.username) return;
 
-      setFriendStatus("pending_received");
-      setRequestId(friendRequestId || null);
-
       dispatch(
         setReduxFriendStatus({
           userId: userProfile.id,
           status: "pending_received",
+          requestId: friendRequestId || null,
         }),
       );
     };
@@ -319,13 +286,11 @@ useEffect(() => {
 
       const newStatus = status === "accepted" ? "friends" : "none";
 
-      setFriendStatus(newStatus);
-      setRequestId(null);
-
       dispatch(
         setReduxFriendStatus({
           userId: userProfile.id,
           status: newStatus,
+          requestId: null,
         }),
       );
     };
@@ -579,9 +544,8 @@ useEffect(() => {
                   >
                     <BlockButton
                       userId={userProfile.id}
-                      onBlockStatusChange={(blocked) => {
+                      onBlockStatusChange={() => {
                         setProfileMenuAnchor(null);
-                        setIsBlocked(blocked);
                       }}
                     />
                   </Box>
@@ -644,9 +608,9 @@ useEffect(() => {
               <Typography color="error" textAlign="center">
                 {postsError}
               </Typography>
-            ) : posts.length > 0 ? (
+            ) : profilePosts.length > 0 ? (
               <Grid container spacing={2}>
-                {posts.map((post) => (
+                {profilePosts.map((post) => (
                   <Grid item xs={12} sm={6} md={4} key={post.id}>
                     <PostCard post={post} />
                   </Grid>
@@ -733,6 +697,6 @@ useEffect(() => {
       />
     </>
   );
-};;
+};;;;;
 
 export default Profile;

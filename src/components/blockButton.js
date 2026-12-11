@@ -1,33 +1,25 @@
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
+import { useDispatch, useSelector } from "react-redux";
 import { Button, CircularProgress } from "@mui/material";
-import { blockUser, unblockUser, checkBlockStatus } from "../utils/api";
+
+import { blockUser, unblockUser } from "../utils/api";
+import { setBlockStatus } from "../store/blockSlice";
 
 const BlockButton = ({ userId, onBlockStatusChange }) => {
-  const [blockedByMe, setBlockedByMe] = useState(false);
-  const [blockedMe, setBlockedMe] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const dispatch = useDispatch();
+
   const [submitting, setSubmitting] = useState(false);
 
-  useEffect(() => {
-    const loadBlockStatus = async () => {
-      try {
-        setLoading(true);
+  const blockStatus = useSelector((state) =>
+    userId ? state.blocks.byUserId[String(userId)] : null,
+  );
 
-        const data = await checkBlockStatus(userId);
+  const loading = useSelector((state) =>
+    userId ? state.blocks.status[String(userId)] !== "succeeded" : true,
+  );
 
-        setBlockedByMe(data.blockedByMe);
-        setBlockedMe(data.blockedMe);
-      } catch (err) {
-        console.error("Error checking block status:", err);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    if (userId) {
-      loadBlockStatus();
-    }
-  }, [userId]);
+  const blockedByMe = Boolean(blockStatus?.blockedByMe);
+  const blockedMe = Boolean(blockStatus?.blockedMe);
 
   const handleBlock = async () => {
     const confirmed = window.confirm(
@@ -41,7 +33,14 @@ const BlockButton = ({ userId, onBlockStatusChange }) => {
 
       await blockUser(userId);
 
-      setBlockedByMe(true);
+      dispatch(
+        setBlockStatus({
+          userId,
+          blockedByMe: true,
+          blockedMe,
+        }),
+      );
+
       onBlockStatusChange?.(true);
     } catch (err) {
       console.error("Error blocking user:", err);
@@ -63,7 +62,14 @@ const BlockButton = ({ userId, onBlockStatusChange }) => {
 
       await unblockUser(userId);
 
-      setBlockedByMe(false);
+      dispatch(
+        setBlockStatus({
+          userId,
+          blockedByMe: false,
+          blockedMe,
+        }),
+      );
+
       onBlockStatusChange?.(false);
     } catch (err) {
       console.error("Error unblocking user:", err);

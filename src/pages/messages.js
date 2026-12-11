@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useDispatch, useSelector } from "react-redux";
+
 import {
   Alert,
   Avatar,
@@ -37,30 +39,14 @@ import {
   getOutgoingMessageRequests,
 } from "../utils/api";
 
+import {
+  fetchInitialAppData,
+  setConversations,
+  setIncomingRequests,
+  setOutgoingRequests,
+} from "../appDataSlice";
+
 import { displayName, formatTimestamp } from "../utils/dmFormat";
-
-// --------------------------------------------------
-// CACHE
-// --------------------------------------------------
-
-const messagesCache = new Map();
-
-const getCachedMessages = (key) =>
-  messagesCache.get(key) || {
-    conversations: [],
-    incoming: [],
-    outgoing: [],
-    loaded: false,
-  };
-
-const updateMessagesCache = (key, updates) => {
-  const previous = getCachedMessages(key);
-
-  messagesCache.set(key, {
-    ...previous,
-    ...updates,
-  });
-};
 
 // --------------------------------------------------
 // STYLES
@@ -98,111 +84,27 @@ const statusColor = {
 
 const Messages = () => {
   const navigate = useNavigate();
+  const dispatch = useDispatch();
 
   const currentUserId = Number(localStorage.getItem("userId"));
-  const cacheKey = String(currentUserId);
 
-  const cached = getCachedMessages(cacheKey);
+  const {
+    conversations,
+    incomingRequests: incoming,
+    outgoingRequests: outgoing,
+    status,
+    error: appDataError,
+  } = useSelector((state) => state.appData);
 
   const [tab, setTab] = useState(0);
-
-  const [conversations, setConversations] = useState(cached.conversations);
-
-  const [incoming, setIncoming] = useState(cached.incoming);
-  const [outgoing, setOutgoing] = useState(cached.outgoing);
-
-  const [loading, setLoading] = useState(!cached.loaded);
   const [error, setError] = useState("");
   const [busyId, setBusyId] = useState(null);
   const [newMessageOpen, setNewMessageOpen] = useState(false);
 
   // --------------------------------------------------
-  // FETCH ALL DATA
-  // Used for initial loading and background reconciliation.
-  // --------------------------------------------------
-
-  const loadAll = useCallback(
-    async (showLoading = false) => {
-      if (showLoading) {
-        setLoading(true);
-      }
-
-      try {
-        const [c, i, o] = await Promise.all([
-          getConversations(),
-          getIncomingMessageRequests(),
-          getOutgoingMessageRequests(),
-        ]);
-
-        setConversations(c);
-        setIncoming(i);
-        setOutgoing(o);
-
-        updateMessagesCache(cacheKey, {
-          conversations: c,
-          incoming: i,
-          outgoing: o,
-          loaded: true,
-        });
-
-        setError("");
-      } catch (err) {
-        setError(err?.message || "Could not load your messages.");
-      } finally {
-        setLoading(false);
-      }
-    },
-    [cacheKey],
-  );
-
-  // --------------------------------------------------
-  // TARGETED FETCHES
-  // --------------------------------------------------
-
-  const refreshConversations = useCallback(async () => {
-    try {
-      const data = await getConversations();
-
-      setConversations(data);
-
-      updateMessagesCache(cacheKey, {
-        conversations: data,
-      });
-    } catch (err) {
-      setError(err?.message || "Could not refresh conversations.");
-    }
-  }, [cacheKey]);
-
-  const refreshIncoming = useCallback(async () => {
-    try {
-      const data = await getIncomingMessageRequests();
-
-      setIncoming(data);
-
-      updateMessagesCache(cacheKey, {
-        incoming: data,
-      });
-    } catch (err) {
-      setError(err?.message || "Could not refresh incoming requests.");
-    }
-  }, [cacheKey]);
-
-  const refreshOutgoing = useCallback(async () => {
-    try {
-      const data = await getOutgoingMessageRequests();
-
-      setOutgoing(data);
-
-      updateMessagesCache(cacheKey, {
-        outgoing: data,
-      });
-    } catch (err) {
-      setError(err?.message || "Could not refresh outgoing requests.");
-    }
-  }, [cacheKey]);
-
-  // --------------------------------------------------
-  // INITIAL FETCH / BACKGROUND REFRESH
+  // INITIALIZATION
+  // AppDataInitializer normally handles this.
+  // This is a fallback if Messages mounts before initialization.
   // --------------------------------------------------
 
   useEffect(() => {
@@ -211,12 +113,61 @@ const Messages = () => {
       return;
     }
 
-    const hasCachedData = getCachedMessages(cacheKey).loaded;
+    if (status === "idle" || status === "failed") {
+      dispatch(fetchInitialAppData());
+    }
+  }, [dispatch, navigate, status]);
 
-    // First visit: show loading indicator.
-    // Returning visit: keep cached data visible.
-    loadAll(!hasCachedData);
-  }, [cacheKey, loadAll, navigate]);
+  // --------------------------------------------------
+  // TARGETED REFRESHES
+  // Update Redux instead of local component state.
+  // --------------------------------------------------
+
+  const refreshConversations = useCallback(async () => {
+    try {
+      const data = await getConversations();
+      dispatch(setConversations(data));
+    } catch (err) {
+      setError(err?.message || "Could not refresh conversations.");
+    }
+  }, [dispatch]);
+
+  const refreshIncoming = useCallback(async () => {
+    try {
+      const data = await getIncomingMessageRequests();
+      dispatch(setIncomingRequests(data));
+    } catch (err) {
+      setError(err?.message || "Could not refresh incoming requests.");
+    }
+  }, [dispatch]);
+
+  const refreshOutgoing = useCallback(async () => {
+    try {
+      const data = await getOutgoingMessageRequests();
+      dispatch(setOutgoingRequests(data));
+    } catch (err) {
+      setError(err?.message || "Could not refresh outgoing requests.");
+    }
+  }, [dispatch]);
+
+  // Refresh all three only when explicitly needed.
+  const loadAll = useCallback(async () => {
+    try {
+      const [c, i, o] = await Promise.all([
+        getConversations(),
+        getIncomingMessageRequests(),
+        getOutgoingMessageRequests(),
+      ]);
+
+      dispatch(setConversations(c));
+      dispatch(setIncomingRequests(i));
+      dispatch(setOutgoingRequests(o));
+
+      setError("");
+    } catch (err) {
+      setError(err?.message || "Could not load your messages.");
+    }
+  }, [dispatch]);
 
   // --------------------------------------------------
   // SOCKET EVENTS
@@ -260,7 +211,7 @@ const Messages = () => {
           throw new Error("Conversation public ID was not returned.");
         }
 
-        await loadAll(false);
+        await loadAll();
 
         navigate(`/messages/${res.publicId}`);
         return;
@@ -364,7 +315,7 @@ const Messages = () => {
           <Tab label="Sent" />
         </Tabs>
 
-        {error && (
+        {(error || (status === "failed" && appDataError)) && (
           <Alert
             severity="error"
             sx={{ mb: 2 }}
@@ -372,17 +323,20 @@ const Messages = () => {
               <Button
                 color="inherit"
                 size="small"
-                onClick={() => loadAll(false)}
+                onClick={() => {
+                  setError("");
+                  dispatch(fetchInitialAppData());
+                }}
               >
                 Retry
               </Button>
             }
           >
-            {error}
+            {error || appDataError}
           </Alert>
         )}
 
-        {loading ? (
+        {status === "loading" ? (
           <Box display="flex" justifyContent="center" py={6}>
             <CircularProgress />
           </Box>

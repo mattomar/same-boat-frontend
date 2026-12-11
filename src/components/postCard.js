@@ -357,14 +357,12 @@ const PostCard = ({ post, showAllComments }) => {
       if (confirmTarget.type === "post") {
         await dispatch(deletePost(post.id)).unwrap();
       } else {
-        await dispatch(
-          deleteComment({
-            commentId: confirmTarget.commentId,
-            postId: post.id,
-          }),
-        ).unwrap();
-
-        await dispatch(fetchComments(post.id)).unwrap();
+await dispatch(
+  deleteComment({
+    commentId: confirmTarget.commentId,
+    postId: post.id,
+  }),
+).unwrap();
       }
 
       setConfirmTarget(null);

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useEffect, useCallback, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Alert, Box, Container } from "@mui/material";
 
@@ -46,9 +46,7 @@ const Conversation = () => {
   const navigate = useNavigate();
   const currentUserId = Number(localStorage.getItem("userId"));
 
-  // Numeric database ID, obtained from the API response.
   const [conversationId, setConversationId] = useState(null);
-
   const [otherUser, setOtherUser] = useState(null);
   const [messages, setMessages] = useState([]);
   const [hasMore, setHasMore] = useState(false);
@@ -66,6 +64,9 @@ const Conversation = () => {
 
   const bottomRef = useRef(null);
   const skipScroll = useRef(false);
+
+  // Prevent duplicate initial history requests in React StrictMode.
+  const historyRequestKeyRef = useRef(null);
 
   // Authentication
   useEffect(() => {
@@ -98,11 +99,16 @@ const Conversation = () => {
   }, [publicId]);
 
   useEffect(() => {
+    if (historyRequestKeyRef.current === publicId) return;
+
+    historyRequestKeyRef.current = publicId;
+
     setMessages([]);
     setConversationId(null);
     setOtherUser(null);
+
     loadHistory();
-  }, [loadHistory]);
+  }, [publicId, loadHistory]);
 
   // Join the socket room using the numeric internal ID.
   useEffect(() => {
@@ -262,7 +268,6 @@ const Conversation = () => {
   };
 
   // Delete conversation using its UUID.
-  // Backend still emits the deletion event with the numeric ID.
   const handleDeleteConversation = async () => {
     if (deletingConversation) return;
 

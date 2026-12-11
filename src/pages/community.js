@@ -29,21 +29,34 @@ const CategoryTabs = () => {
   const { items: categories, status: categoryStatus } = useSelector(
     (state) => state.category,
   );
-  const { posts, loading, error } = useSelector((state) => state.posts);
+
+  const { posts, loading, error, feedCache, feedStatus, feedError } =
+    useSelector((state) => state.posts);
 
   const [selectedCategory, setSelectedCategory] = useState("all");
 
-  useEffect(() => {
-    dispatch(fetchCategories());
-  }, [dispatch]);
+  const feedKey = selectedCategory === "all" ? "all" : String(selectedCategory);
+
+  const cachedPosts = feedCache?.[feedKey];
+  const currentFeedStatus = feedStatus?.[feedKey];
 
   useEffect(() => {
+    if (categoryStatus === "idle" || categoryStatus === "failed") {
+      dispatch(fetchCategories());
+    }
+  }, [dispatch, categoryStatus]);
+
+  useEffect(() => {
+    if (currentFeedStatus === "succeeded") {
+      return;
+    }
+
     if (selectedCategory === "all") {
       dispatch(fetchAllPosts());
     } else if (selectedCategory) {
       dispatch(fetchPostsByCategory(selectedCategory));
     }
-  }, [selectedCategory, dispatch]);
+  }, [dispatch, selectedCategory, currentFeedStatus]);
 
   if (categoryStatus !== "succeeded") {
     return (
@@ -64,6 +77,16 @@ const CategoryTabs = () => {
     { id: "all", name: "All" },
     ...categories.filter((c) => c.name.toLowerCase() !== "all"),
   ];
+
+  const displayedPosts =
+    currentFeedStatus === "succeeded" && cachedPosts ? cachedPosts : posts;
+
+  const displayedLoading =
+    currentFeedStatus === "loading" ||
+    (currentFeedStatus !== "succeeded" && loading);
+
+  const displayedError =
+    currentFeedStatus === "failed" ? feedError?.[feedKey] : error;
 
   return (
     <Box
@@ -115,7 +138,9 @@ const CategoryTabs = () => {
                 backgroundColor: selected
                   ? "rgba(0,229,255,0.09)"
                   : "transparent",
-                "&:hover": { backgroundColor: "rgba(0,229,255,0.08)" },
+                "&:hover": {
+                  backgroundColor: "rgba(0,229,255,0.08)",
+                },
               }}
             >
               {category.name}
@@ -126,17 +151,19 @@ const CategoryTabs = () => {
 
       {/* Posts Feed */}
       <Box sx={{ width: "100%", maxWidth: "760px", mx: "auto" }}>
-        {loading ? (
+        {displayedLoading ? (
           <Box sx={stateBoxStyle}>
             <CircularProgress sx={{ color: "#00e5ff" }} />
           </Box>
-        ) : error ? (
+        ) : displayedError ? (
           <Box sx={stateBoxStyle}>
-            <Typography sx={{ color: "#ff8a80" }}>Error: {error}</Typography>
+            <Typography sx={{ color: "#ff8a80" }}>
+              Error: {displayedError}
+            </Typography>
           </Box>
-        ) : posts.length > 0 ? (
+        ) : displayedPosts?.length > 0 ? (
           <Stack spacing={2}>
-            {posts.map((post) => (
+            {displayedPosts.map((post) => (
               <Box key={post.id} sx={{ width: "100%", minWidth: 0 }}>
                 <PostCard post={post} />
               </Box>

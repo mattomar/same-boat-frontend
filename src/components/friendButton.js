@@ -28,21 +28,27 @@ const buttonSx = {
 
 const FriendButton = ({ userId, requestId, initialStatus }) => {
   const dispatch = useDispatch();
-  const reduxStatus = useSelector((state) => state.friends.relations[userId]);
+
+  const reduxStatus = useSelector(
+    (state) => state.friends.relations[String(userId)],
+  );
 
   const status = reduxStatus || initialStatus || "none";
+
   const [loading, setLoading] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
 
   const handleAddFriend = async () => {
     try {
       setLoading(true);
+
       await sendFriendRequest(userId);
 
       dispatch(
         setFriendStatus({
           userId,
           status: "pending_sent",
+          requestId: null,
         }),
       );
     } catch (err) {
@@ -55,12 +61,14 @@ const FriendButton = ({ userId, requestId, initialStatus }) => {
   const handleAccept = async () => {
     try {
       setLoading(true);
+
       await acceptFriendRequest(requestId);
 
       dispatch(
         setFriendStatus({
           userId,
           status: "friends",
+          requestId: null,
         }),
       );
     } catch (err) {
@@ -73,12 +81,14 @@ const FriendButton = ({ userId, requestId, initialStatus }) => {
   const handleDecline = async () => {
     try {
       setLoading(true);
+
       await declineFriendRequest(requestId);
 
       dispatch(
         setFriendStatus({
           userId,
           status: "none",
+          requestId: null,
         }),
       );
     } catch (err) {
@@ -105,6 +115,7 @@ const FriendButton = ({ userId, requestId, initialStatus }) => {
         setFriendStatus({
           userId,
           status: "none",
+          requestId: null,
         }),
       );
 
@@ -135,6 +146,7 @@ const FriendButton = ({ userId, requestId, initialStatus }) => {
         >
           Accept
         </Button>
+
         <Button
           variant="outlined"
           disabled={loading}

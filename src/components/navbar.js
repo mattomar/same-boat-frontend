@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { useSelector } from "react-redux";
 import {
   Box,
   Link,
@@ -20,7 +21,7 @@ import { Link as RouterLink, useNavigate, useLocation } from "react-router-dom";
 
 import UserSearch from "../components/userSearch";
 import Logo from "../assets/logo.png";
-import { getUnreadNotificationCount, getConversations } from "../utils/api";
+import { getUnreadNotificationCount } from "../utils/api";
 import { logoutUser } from "../utils/auth";
 
 import API_URL from "../utils/serverUrl";
@@ -48,13 +49,19 @@ const navLinkStyle = {
 };
 
 function Navbar() {
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
-  const [isAdmin, setIsAdmin] = useState(false);
-  const [openSearch, setOpenSearch] = useState(false);
-  const [unreadNotifications, setUnreadNotifications] = useState(0);
-  const [unreadMessages, setUnreadMessages] = useState(0);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const isMobile = useMediaQuery("(max-width: 899.95px)");
+const [isLoggedIn, setIsLoggedIn] = useState(false);
+const [isAdmin, setIsAdmin] = useState(false);
+const [openSearch, setOpenSearch] = useState(false);
+const [unreadNotifications, setUnreadNotifications] = useState(0);
+const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+const isMobile = useMediaQuery("(max-width: 899.95px)");
+
+const conversations = useSelector((state) => state.appData.conversations);
+
+const unreadMessages = isLoggedIn
+  ? conversations.filter((c) => (c.unreadCount || 0) > 0).length
+  : 0;
 
   const navigate = useNavigate();
   const location = useLocation();
@@ -74,7 +81,7 @@ function Navbar() {
     const checkAdmin = async () => {
       try {
         const token = localStorage.getItem("token");
-        const response = await fetch(`${API_URL}/admin/overview`, {
+        const response = await fetch(`${API_URL}/api/admin/overview`, {
           headers: { Authorization: `Bearer ${token}` },
         });
 
@@ -92,38 +99,7 @@ function Navbar() {
     };
   }, [isLoggedIn]);
 
-  useEffect(() => {
-    if (!isLoggedIn) {
-      setUnreadMessages(0);
-      return;
-    }
 
-    let active = true;
-
-    const fetchUnreadMessages = async () => {
-      try {
-        const conversations = await getConversations();
-        const count = conversations.filter(
-          (c) => (c.unreadCount || 0) > 0,
-        ).length;
-
-        if (active) setUnreadMessages(count);
-      } catch (err) {
-        console.error("Failed to fetch unread messages:", err);
-      }
-    };
-
-    fetchUnreadMessages();
-    window.addEventListener("dm:unread-updated", fetchUnreadMessages);
-
-    const interval = setInterval(fetchUnreadMessages, 15000);
-
-    return () => {
-      active = false;
-      window.removeEventListener("dm:unread-updated", fetchUnreadMessages);
-      clearInterval(interval);
-    };
-  }, [isLoggedIn, location.pathname]);
 
   useEffect(() => {
     if (!isLoggedIn) {
@@ -156,7 +132,6 @@ function Navbar() {
       setIsLoggedIn(false);
       setIsAdmin(false);
       setUnreadNotifications(0);
-      setUnreadMessages(0);
       setOpenSearch(false);
     };
 

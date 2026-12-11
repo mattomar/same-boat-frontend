@@ -95,7 +95,7 @@ const AdminDashboard = () => {
   // FETCH OVERVIEW
   const fetchOverview = useCallback(async () => {
     try {
-      const response = await axios.get(`${API_URL}/admin/overview`, authConfig);
+      const response = await axios.get(`${API_URL}/api/admin/overview`, authConfig);
       setOverview(response.data.overview);
       setError("");
     } catch (err) {
@@ -115,7 +115,7 @@ const AdminDashboard = () => {
     setUsersError("");
 
     try {
-      const response = await axios.get(`${API_URL}/admin/users`, {
+      const response = await axios.get(`${API_URL}/api/admin/users`, {
         ...authConfig,
         params: {
           search,
@@ -150,7 +150,7 @@ const AdminDashboard = () => {
     setReportsError("");
 
     try {
-      const response = await axios.get(`${API_URL}/admin/reports`, {
+      const response = await axios.get(`${API_URL}/api/admin/reports`, {
         ...authConfig,
         params: {
           status: reportStatus,
@@ -183,7 +183,7 @@ const AdminDashboard = () => {
     setAppealsError("");
 
     try {
-      const response = await axios.get(`${API_URL}/admin/appeals`, {
+      const response = await axios.get(`${API_URL}/api/admin/appeals`, {
         ...authConfig,
         params: {
           status: appealStatus,
@@ -224,7 +224,7 @@ const AdminDashboard = () => {
 
     try {
       await axios.patch(
-        `${API_URL}/admin/users/${selectedUser.id}/ban`,
+        `${API_URL}/api/admin/users/${selectedUser.id}/ban`,
         { reason: banReason.trim() },
         authConfig,
       );
@@ -255,7 +255,7 @@ const AdminDashboard = () => {
 
     try {
       await axios.patch(
-        `${API_URL}/admin/users/${user.id}/unban`,
+        `${API_URL}/api/admin/users/${user.id}/unban`,
         {},
         authConfig,
       );
@@ -294,7 +294,7 @@ const AdminDashboard = () => {
 
     try {
       await axios.patch(
-        `${API_URL}/admin/reports/${selectedReport.id}/review`,
+        `${API_URL}/api/admin/reports/${selectedReport.id}/review`,
         {
           status: reviewStatus,
           resolutionNote: resolutionNote.trim(),
@@ -342,7 +342,7 @@ const AdminDashboard = () => {
 
     try {
       await axios.patch(
-        `${API_URL}/admin/reports/${selectedReport.id}/action`,
+        `${API_URL}/api/admin/reports/${selectedReport.id}/action`,
         {
           action: moderationAction,
           resolutionNote: resolutionNote.trim(),
@@ -392,7 +392,7 @@ const AdminDashboard = () => {
 
     try {
       await axios.patch(
-        `${API_URL}/admin/appeals/${selectedAppeal.id}/review`,
+        `${API_URL}/api/admin/appeals/${selectedAppeal.id}/review`,
         {
           status: appealDecision,
           adminResponse: appealResponse.trim(),

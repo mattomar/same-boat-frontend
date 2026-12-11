@@ -82,18 +82,7 @@ const CommentList = ({ comments = [], postId, postOwnerId, onDeleteComment }) =>
     ]);
   };
 
-  // Fetch profiles for comment authors.
-  useEffect(() => {
-    const allComments = flattenComments(comments);
 
-    allComments.forEach((comment) => {
-      const username = comment.user?.username;
-
-      if (username && !userProfiles[username]) {
-        dispatch(fetchUserProfile(username));
-      }
-    });
-  }, [comments, userProfiles, dispatch]);
 
   // Find and expand the root comment containing the target.
   useEffect(() => {

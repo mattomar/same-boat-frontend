@@ -6,6 +6,7 @@ import API_URL from "../utils/serverUrl";
 // FETCH USER PROFILE
 export const fetchUserProfile = createAsyncThunk(
   "user/fetchUserProfile",
+
   async (username, thunkAPI) => {
     try {
       const response = await axios.get(
@@ -26,12 +27,31 @@ export const fetchUserProfile = createAsyncThunk(
       );
     }
   },
+
+  {
+    condition: (username, { getState }) => {
+      const state = getState().user;
+      const key = String(username);
+
+      // Already cached?
+      if (state.profiles[key]) {
+        return false;
+      }
+
+      // Already being requested?
+      if (state.statusByUsername[key] === "loading") {
+        return false;
+      }
+
+      return true;
+    },
+  },
 );
 
 // UPDATE OWN PROFILE
-
 export const updateUserProfile = createAsyncThunk(
   "user/updateUserProfile",
+
   async ({ firstName, lastName, username, bio, avatarFile }, thunkAPI) => {
     try {
       const formData = new FormData();
@@ -62,12 +82,12 @@ export const updateUserProfile = createAsyncThunk(
   },
 );
 
-
 const userSlice = createSlice({
   name: "user",
 
   initialState: {
     profiles: {},
+    statusByUsername: {},
     loading: false,
     updatingProfile: false,
     error: null,
@@ -76,7 +96,11 @@ const userSlice = createSlice({
 
   reducers: {
     clearProfile(state, action) {
-      delete state.profiles[action.payload];
+      const key = String(action.payload);
+
+      delete state.profiles[key];
+      delete state.statusByUsername[key];
+
       state.error = null;
       state.loading = false;
     },
@@ -86,7 +110,10 @@ const userSlice = createSlice({
     builder
 
       // FETCH PROFILE
-      .addCase(fetchUserProfile.pending, (state) => {
+      .addCase(fetchUserProfile.pending, (state, action) => {
+        const key = String(action.meta.arg);
+
+        state.statusByUsername[key] = "loading";
         state.loading = true;
         state.error = null;
       })
@@ -95,16 +122,24 @@ const userSlice = createSlice({
         state.loading = false;
 
         const user = action.payload;
-        const username = action.meta.arg;
+        const username = String(action.meta.arg);
 
         // Cache by username for profile routes.
-        state.profiles[username] = JSON.parse(JSON.stringify(user));
+        state.profiles[username] = user;
 
-        // Keep the numeric ID entry for compatibility with existing code.
-        state.profiles[user.id] = JSON.parse(JSON.stringify(user));
+        // Keep numeric ID entry for compatibility.
+        state.profiles[user.id] = user;
+
+        state.statusByUsername[username] = "succeeded";
       })
+
       .addCase(fetchUserProfile.rejected, (state, action) => {
+        const key = String(action.meta.arg);
+
+        if (action.meta.condition) return;
+
         state.loading = false;
+        state.statusByUsername[key] = "failed";
         state.error = action.payload;
       })
 
@@ -130,11 +165,11 @@ const userSlice = createSlice({
             },
           };
 
-          // Keep both cache entries in sync.
           state.profiles[user.id] = updatedProfile;
 
           if (user.username) {
             state.profiles[user.username] = updatedProfile;
+            state.statusByUsername[user.username] = "succeeded";
           }
         }
       })

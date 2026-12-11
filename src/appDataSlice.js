@@ -119,6 +119,19 @@ const appDataSlice = createSlice({
           : notification,
       );
     },
+    addNotification: (state, action) => {
+      const incoming = action.payload;
+
+      if (!incoming?.id) return;
+
+      const exists = state.notifications.some(
+        (notification) => String(notification.id) === String(incoming.id),
+      );
+
+      if (!exists) {
+        state.notifications.unshift(incoming);
+      }
+    },
 
     // Conversations
     setConversations: (state, action) => {
@@ -158,7 +171,17 @@ const appDataSlice = createSlice({
         state.status = "succeeded";
         state.error = null;
 
-        state.notifications = action.payload.notifications;
+        const notificationMap = new Map();
+
+        [...action.payload.notifications, ...state.notifications].forEach(
+          (n) => {
+            notificationMap.set(String(n.id), n);
+          },
+        );
+
+        state.notifications = [...notificationMap.values()].sort(
+          (a, b) => new Date(b.createdAt) - new Date(a.createdAt),
+        );
         state.conversations = action.payload.conversations;
         state.incomingRequests = action.payload.incomingRequests;
         state.outgoingRequests = action.payload.outgoingRequests;
@@ -187,6 +210,7 @@ export const {
   setOutgoingRequests,
   setFriends,
   resetAppData,
+  addNotification
 } = appDataSlice.actions;
 
 export default appDataSlice.reducer;
