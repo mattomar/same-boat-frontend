@@ -91,6 +91,10 @@ const initialState = {
   outgoingRequests: [],
   friends: [],
 
+  // DM cache, keyed by public conversation UUID
+  messagesByConversation: {},
+  conversationDetails: {},
+
   status: "idle",
   error: null,
   initializedForUser: null,
@@ -119,6 +123,7 @@ const appDataSlice = createSlice({
           : notification,
       );
     },
+
     addNotification: (state, action) => {
       const incoming = action.payload;
 
@@ -136,6 +141,59 @@ const appDataSlice = createSlice({
     // Conversations
     setConversations: (state, action) => {
       state.conversations = action.payload;
+    },
+    setConversationRead: (state, action) => {
+      const conversationId = String(action.payload);
+
+      const conversation = state.conversations.find(
+        (c) => String(c.id) === conversationId,
+      );
+
+      if (conversation) {
+        conversation.unreadCount = 0;
+      }
+    },
+
+    // DM message cache
+    setConversationMessages: (state, action) => {
+      const { conversationId, messages } = action.payload;
+
+      state.messagesByConversation[String(conversationId)] = messages;
+    },
+
+    addConversationMessage: (state, action) => {
+      const { conversationId, message } = action.payload;
+
+      if (!conversationId || !message?.id) return;
+
+      const key = String(conversationId);
+      const existing = state.messagesByConversation[key] || [];
+
+      const alreadyExists = existing.some(
+        (m) => String(m.id) === String(message.id),
+      );
+
+      if (!alreadyExists) {
+        state.messagesByConversation[key] = [...existing, message];
+      }
+    },
+
+    // DM conversation details cache
+    setConversationDetails: (state, action) => {
+      const { conversationId, otherUser, internalId } = action.payload;
+
+      state.conversationDetails[String(conversationId)] = {
+        otherUser,
+        internalId,
+      };
+    },
+
+    // Clear a deleted conversation from cache
+    clearConversationCache: (state, action) => {
+      const key = String(action.payload);
+
+      delete state.messagesByConversation[key];
+      delete state.conversationDetails[key];
     },
 
     // Message requests
@@ -165,7 +223,6 @@ const appDataSlice = createSlice({
       })
 
       .addCase(fetchInitialAppData.fulfilled, (state, action) => {
-        // Ignore responses from requests that are no longer active.
         if (state.activeRequestId !== action.meta.requestId) return;
 
         state.status = "succeeded";
@@ -182,6 +239,7 @@ const appDataSlice = createSlice({
         state.notifications = [...notificationMap.values()].sort(
           (a, b) => new Date(b.createdAt) - new Date(a.createdAt),
         );
+
         state.conversations = action.payload.conversations;
         state.incomingRequests = action.payload.incomingRequests;
         state.outgoingRequests = action.payload.outgoingRequests;
@@ -192,7 +250,6 @@ const appDataSlice = createSlice({
       })
 
       .addCase(fetchInitialAppData.rejected, (state, action) => {
-        // Ignore failures from requests that are no longer active.
         if (state.activeRequestId !== action.meta.requestId) return;
 
         state.status = "failed";
@@ -205,12 +262,17 @@ const appDataSlice = createSlice({
 export const {
   setNotifications,
   updateNotification,
+  addNotification,
   setConversations,
+  setConversationMessages,
+  addConversationMessage,
+  setConversationDetails,
+  clearConversationCache,
   setIncomingRequests,
   setOutgoingRequests,
   setFriends,
   resetAppData,
-  addNotification
+  setConversationRead
 } = appDataSlice.actions;
 
 export default appDataSlice.reducer;

@@ -1,5 +1,6 @@
 import React, { useEffect, useCallback, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import { useDispatch, useSelector } from "react-redux";
 import { Alert, Box, Container } from "@mui/material";
 
 import ConversationHeader from "../components/messages/ConversationHeader";
@@ -17,6 +18,15 @@ import {
 
 import { getDmSocket } from "../utils/dmSocket";
 import { displayName } from "../utils/dmFormat";
+
+import {
+  setConversationMessages,
+  setConversationDetails,
+  clearConversationCache,
+  setConversationRead,
+} from "../appDataSlice";
+
+const EMPTY_MESSAGES = [];
 
 const addUnique = (list, msg) =>
   list.some((m) => String(m.id) === String(msg.id)) ? list : [...list, msg];
@@ -44,14 +54,31 @@ const sendViaSocket = (socket, conversationId, text) =>
 const Conversation = () => {
   const { publicId } = useParams();
   const navigate = useNavigate();
+  const dispatch = useDispatch();
+
   const currentUserId = Number(localStorage.getItem("userId"));
 
-  const [conversationId, setConversationId] = useState(null);
-  const [otherUser, setOtherUser] = useState(null);
-  const [messages, setMessages] = useState([]);
+  // Redux cache
+  const cachedMessages = useSelector(
+    (state) =>
+      state.appData.messagesByConversation?.[publicId] || EMPTY_MESSAGES,
+  );
+
+  const cachedDetails = useSelector(
+    (state) => state.appData.conversationDetails?.[publicId] || null,
+  );
+
+  // Conversation state
+  const [conversationId, setConversationId] = useState(
+    cachedDetails?.internalId ?? null,
+  );
+
+  const [otherUser, setOtherUser] = useState(cachedDetails?.otherUser ?? null);
+
+  const [messages, setMessages] = useState(cachedMessages);
   const [hasMore, setHasMore] = useState(false);
 
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(cachedMessages.length === 0);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [error, setError] = useState("");
 
@@ -75,9 +102,8 @@ const Conversation = () => {
     }
   }, [navigate]);
 
-  // Load conversation history using the UUID in the URL.
+  // Load conversation history.
   const loadHistory = useCallback(async () => {
-    setLoading(true);
     setError("");
 
     try {
@@ -85,30 +111,63 @@ const Conversation = () => {
         limit: 50,
       });
 
-      setConversationId(Number(data.conversation.id));
+      const internalId = Number(data.conversation.id);
+
+      setConversationId(internalId);
       setOtherUser(data.conversation.otherUser);
       setMessages(data.messages);
       setHasMore(data.hasMore);
 
-      await markConversationRead(publicId);
+      dispatch(
+        setConversationDetails({
+          conversationId: publicId,
+          otherUser: data.conversation.otherUser,
+          internalId,
+        }),
+      );
+
+      // Mark as read without delaying the conversation display.
+markConversationRead(publicId)
+  .then(() => {
+    dispatch(setConversationRead(internalId));
+  })
+  .catch((err) => {
+    console.error("Could not mark conversation as read:", err);
+  });
     } catch (err) {
       setError(err?.message || "Could not load this conversation.");
     } finally {
       setLoading(false);
     }
-  }, [publicId]);
+  }, [publicId, dispatch]);
 
+  // Restore cached data immediately, then refresh history.
   useEffect(() => {
     if (historyRequestKeyRef.current === publicId) return;
 
     historyRequestKeyRef.current = publicId;
 
-    setMessages([]);
-    setConversationId(null);
-    setOtherUser(null);
+    setMessages(cachedMessages);
+    setOtherUser(cachedDetails?.otherUser ?? null);
+    setConversationId(cachedDetails?.internalId ?? null);
+
+    setLoading(cachedMessages.length === 0);
+    setError("");
+    setHasMore(false);
 
     loadHistory();
   }, [publicId, loadHistory]);
+
+  // Keep Redux cache synchronized with local messages.
+  // This covers incoming, outgoing, deleted and older messages.
+  useEffect(() => {
+    dispatch(
+      setConversationMessages({
+        conversationId: publicId,
+        messages,
+      }),
+    );
+  }, [messages, publicId, dispatch]);
 
   // Join the socket room using the numeric internal ID.
   useEffect(() => {
@@ -146,11 +205,15 @@ const Conversation = () => {
 
       setMessages((prev) => addUnique(prev, msg));
 
-      if (Number(msg.senderId) !== currentUserId) {
-        markConversationRead(publicId).catch((err) => {
-          console.error("Could not mark conversation as read:", err);
-        });
-      }
+     if (Number(msg.senderId) !== currentUserId) {
+       markConversationRead(publicId)
+         .then(() => {
+           dispatch(setConversationRead(conversationId));
+         })
+         .catch((err) => {
+           console.error("Could not mark conversation as read:", err);
+         });
+     }
     },
 
     "dm:message:deleted": (msg) => {
@@ -166,7 +229,26 @@ const Conversation = () => {
     "video-call:incoming": (data) => {
       console.log("Incoming video call:", data.call);
     },
+
+    "dm:conversation:updated": (data) => {
+      if (Number(data?.conversationId) !== conversationId) return;
+
+      if (data.action === "message_created" && data.lastMessage?.id) {
+        setMessages((prev) => addUnique(prev, data.lastMessage));
+
+        if (Number(data.lastMessage.senderId) !== currentUserId) {
+          markConversationRead(publicId)
+            .then(() => {
+              dispatch(setConversationRead(conversationId));
+            })
+            .catch((err) => {
+              console.error("Could not mark conversation as read:", err);
+            });
+        }
+      }
+    },
   });
+  
 
   // Scroll to newest message
   useEffect(() => {
@@ -178,9 +260,15 @@ const Conversation = () => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages.length]);
 
+  // Retry history loading
+  const handleRetry = () => {
+    setLoading(true);
+    loadHistory();
+  };
+
   // Load older messages using the UUID.
   const loadOlder = async () => {
-    if (!messages.length) return;
+    if (!messages.length || loadingOlder) return;
 
     setLoadingOlder(true);
 
@@ -284,6 +372,9 @@ const Conversation = () => {
 
     try {
       await deleteConversation(publicId);
+
+      dispatch(clearConversationCache(publicId));
+
       navigate("/messages");
     } catch (err) {
       setError(err?.message || "Could not delete conversation.");
@@ -292,77 +383,75 @@ const Conversation = () => {
   };
 
   return (
-    <>
-      <Container
-        maxWidth="md"
+    <Container
+      maxWidth="md"
+      sx={{
+        mt: 4,
+        px: 0,
+        display: "flex",
+        flexDirection: "column",
+        height: "75vh",
+        backgroundColor: "rgba(14, 14, 44, 0.97)",
+        border: "1px solid rgba(255, 255, 255, 0.08)",
+        borderRadius: 4,
+        boxShadow: "0 4px 20px rgba(0, 0, 0, 0.3)",
+        overflow: "hidden",
+        position: "relative",
+        zIndex: 1,
+      }}
+    >
+      <ConversationHeader
+        otherUser={otherUser}
+        conversationId={conversationId}
+        onBack={() => navigate("/messages")}
+        onDeleteConversation={handleDeleteConversation}
+        deletingConversation={deletingConversation}
+      />
+
+      <Box
         sx={{
-          mt: 4,
-          px: 0,
+          flex: 1,
+          overflowY: "auto",
+          p: 2,
           display: "flex",
           flexDirection: "column",
-          height: "75vh",
-          backgroundColor: "rgba(14, 14, 44, 0.97)",
-          border: "1px solid rgba(255, 255, 255, 0.08)",
-          borderRadius: 4,
-          boxShadow: "0 4px 20px rgba(0, 0, 0, 0.3)",
-          overflow: "hidden",
-          position: "relative",
-          zIndex: 1,
+          gap: 1,
         }}
       >
-        <ConversationHeader
-          otherUser={otherUser}
-          conversationId={conversationId}
-          onBack={() => navigate("/messages")}
-          onDeleteConversation={handleDeleteConversation}
-          deletingConversation={deletingConversation}
+        <MessageList
+          messages={messages}
+          currentUserId={currentUserId}
+          loading={loading}
+          error={error}
+          onRetry={handleRetry}
+          hasMore={hasMore}
+          loadingOlder={loadingOlder}
+          onLoadOlder={loadOlder}
+          onDeleteMessage={handleDeleteMessage}
+          deletingId={deletingId}
+          bottomRef={bottomRef}
         />
+      </Box>
 
-        <Box
-          sx={{
-            flex: 1,
-            overflowY: "auto",
-            p: 2,
-            display: "flex",
-            flexDirection: "column",
-            gap: 1,
-          }}
-        >
-          <MessageList
-            messages={messages}
-            currentUserId={currentUserId}
-            loading={loading}
-            error={error}
-            onRetry={loadHistory}
-            hasMore={hasMore}
-            loadingOlder={loadingOlder}
-            onLoadOlder={loadOlder}
-            onDeleteMessage={handleDeleteMessage}
-            deletingId={deletingId}
-            bottomRef={bottomRef}
-          />
-        </Box>
+      {!error && (
+        <MessageComposer
+          text={text}
+          onTextChange={setText}
+          onSend={handleSend}
+          onKeyDown={handleKeyDown}
+          sending={sending}
+          loading={loading}
+          sendError={sendError}
+          onClearError={() => setSendError("")}
+        />
+      )}
 
-        {!error && (
-          <MessageComposer
-            text={text}
-            onTextChange={setText}
-            onSend={handleSend}
-            onKeyDown={handleKeyDown}
-            sending={sending}
-            loading={loading}
-            sendError={sendError}
-            onClearError={() => setSendError("")}
-          />
-        )}
-
-        {error && !loading && (
-          <Alert severity="error" sx={{ display: "none" }}>
-            {error}
-          </Alert>
-        )}
-      </Container>
-    </>
+      {error && !loading && (
+        <Alert severity="error" sx={{ display: "none" }}>
+          {error}
+        </Alert>
+      )}
+    </Container>
   );
 };
 
