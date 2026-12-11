@@ -13,8 +13,10 @@ const Signup = () => {
     setError("");
 
     try {
-      await signUp(formData); // Calls your signup API
-      navigate("/login");
+await signUp({
+  ...formData,
+  email: formData.email.trim().toLowerCase(),
+});      navigate("/login");
     } catch (err) {
       setError(err.response?.data?.message || "Signup failed");
     }

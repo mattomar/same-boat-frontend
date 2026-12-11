@@ -23,8 +23,10 @@ const Login = () => {
     setError(null);
 
     try {
-      const data = await logIn(formData);
-
+const data = await logIn({
+  ...formData,
+  email: formData.email.trim().toLowerCase(),
+});
 
 localStorage.setItem("token", data.token);
 localStorage.setItem("userId", data.user.id);

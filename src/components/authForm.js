@@ -22,22 +22,29 @@ const AuthForm = ({ type, onSubmit, disabled, error }) => {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-  
+
+    const normalizedEmail = email.trim().toLowerCase();
+
     if (type === "signup") {
       const formData = new FormData();
       formData.append("firstName", firstName);
       formData.append("lastName", lastName);
       formData.append("username", username);
-      formData.append("email", email);
+      formData.append("email", normalizedEmail);
       formData.append("password", password);
       formData.append("bio", bio);
-      formData.append("avatar", avatarFile);
+
+      if (avatarFile) {
+        formData.append("avatar", avatarFile);
+      }
+
       onSubmit(e, formData);
     } else {
       const jsonData = {
-        email,
+        email: normalizedEmail,
         password,
       };
+
       onSubmit(e, jsonData);
     }
   };
@@ -72,6 +79,7 @@ const AuthForm = ({ type, onSubmit, disabled, error }) => {
               disabled={disabled}
               fullWidth
             />
+
             <TextField
               label="Last Name"
               variant="outlined"
@@ -81,6 +89,7 @@ const AuthForm = ({ type, onSubmit, disabled, error }) => {
               disabled={disabled}
               fullWidth
             />
+
             <TextField
               label="Username"
               variant="outlined"
@@ -90,6 +99,7 @@ const AuthForm = ({ type, onSubmit, disabled, error }) => {
               disabled={disabled}
               fullWidth
             />
+
             <TextField
               label="Bio"
               variant="outlined"
@@ -101,11 +111,11 @@ const AuthForm = ({ type, onSubmit, disabled, error }) => {
               fullWidth
             />
 
-            {/* Avatar upload button */}
             <Box>
               <Typography variant="body2" gutterBottom>
                 Upload Avatar
               </Typography>
+
               <Button
                 variant="outlined"
                 component="label"
@@ -113,11 +123,12 @@ const AuthForm = ({ type, onSubmit, disabled, error }) => {
                 fullWidth
               >
                 {avatarFile ? avatarFile.name : "Choose File"}
+
                 <input
                   type="file"
                   accept="image/*"
                   hidden
-                  onChange={(e) => setAvatarFile(e.target.files[0])}
+                  onChange={(e) => setAvatarFile(e.target.files?.[0] || null)}
                 />
               </Button>
             </Box>
@@ -129,11 +140,17 @@ const AuthForm = ({ type, onSubmit, disabled, error }) => {
           type="email"
           variant="outlined"
           value={email}
-          onChange={(e) => setEmail(e.target.value)}
+          onChange={(e) => setEmail(e.target.value.toLowerCase())}
+          inputProps={{
+            autoCapitalize: "none",
+            autoCorrect: "off",
+            spellCheck: false,
+          }}
           required
           disabled={disabled}
           fullWidth
         />
+
         <TextField
           label="Password"
           type="password"
@@ -163,8 +180,8 @@ const AuthForm = ({ type, onSubmit, disabled, error }) => {
               ? "Signing Up..."
               : "Logging In..."
             : type === "signup"
-            ? "Sign Up"
-            : "Log In"}
+              ? "Sign Up"
+              : "Log In"}
         </Button>
 
         <Typography variant="body2" align="center" mt={2}>
