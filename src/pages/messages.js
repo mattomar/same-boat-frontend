@@ -26,7 +26,6 @@ import {
 import AddIcon from "@mui/icons-material/Add";
 import CloseIcon from "@mui/icons-material/Close";
 
-import Header from "../components/header";
 import UserSearch from "../components/userSearch";
 import useDmEvents from "../hooks/useDmEvents";
 
@@ -39,6 +38,33 @@ import {
 } from "../utils/api";
 
 import { displayName, formatTimestamp } from "../utils/dmFormat";
+
+// --------------------------------------------------
+// CACHE
+// --------------------------------------------------
+
+const messagesCache = new Map();
+
+const getCachedMessages = (key) =>
+  messagesCache.get(key) || {
+    conversations: [],
+    incoming: [],
+    outgoing: [],
+    loaded: false,
+  };
+
+const updateMessagesCache = (key, updates) => {
+  const previous = getCachedMessages(key);
+
+  messagesCache.set(key, {
+    ...previous,
+    ...updates,
+  });
+};
+
+// --------------------------------------------------
+// STYLES
+// --------------------------------------------------
 
 const panelSx = {
   mt: 4,
@@ -66,43 +92,118 @@ const statusColor = {
   declined: "error",
 };
 
+// --------------------------------------------------
+// COMPONENT
+// --------------------------------------------------
+
 const Messages = () => {
   const navigate = useNavigate();
+
   const currentUserId = Number(localStorage.getItem("userId"));
+  const cacheKey = String(currentUserId);
+
+  const cached = getCachedMessages(cacheKey);
 
   const [tab, setTab] = useState(0);
-  const [conversations, setConversations] = useState([]);
-  const [incoming, setIncoming] = useState([]);
-  const [outgoing, setOutgoing] = useState([]);
-  const [loading, setLoading] = useState(true);
+
+  const [conversations, setConversations] = useState(cached.conversations);
+
+  const [incoming, setIncoming] = useState(cached.incoming);
+  const [outgoing, setOutgoing] = useState(cached.outgoing);
+
+  const [loading, setLoading] = useState(!cached.loaded);
   const [error, setError] = useState("");
   const [busyId, setBusyId] = useState(null);
   const [newMessageOpen, setNewMessageOpen] = useState(false);
 
-  const load = useCallback(async (silent = false) => {
-    if (!silent) setLoading(true);
+  // --------------------------------------------------
+  // FETCH ALL DATA
+  // Used for initial loading and background reconciliation.
+  // --------------------------------------------------
 
+  const loadAll = useCallback(
+    async (showLoading = false) => {
+      if (showLoading) {
+        setLoading(true);
+      }
+
+      try {
+        const [c, i, o] = await Promise.all([
+          getConversations(),
+          getIncomingMessageRequests(),
+          getOutgoingMessageRequests(),
+        ]);
+
+        setConversations(c);
+        setIncoming(i);
+        setOutgoing(o);
+
+        updateMessagesCache(cacheKey, {
+          conversations: c,
+          incoming: i,
+          outgoing: o,
+          loaded: true,
+        });
+
+        setError("");
+      } catch (err) {
+        setError(err?.message || "Could not load your messages.");
+      } finally {
+        setLoading(false);
+      }
+    },
+    [cacheKey],
+  );
+
+  // --------------------------------------------------
+  // TARGETED FETCHES
+  // --------------------------------------------------
+
+  const refreshConversations = useCallback(async () => {
     try {
-      const [c, i, o] = await Promise.all([
-        getConversations(),
-        getIncomingMessageRequests(),
-        getOutgoingMessageRequests(),
-      ]);
+      const data = await getConversations();
 
-      setConversations(c);
-      setIncoming(i);
-      setOutgoing(o);
-      setError("");
+      setConversations(data);
+
+      updateMessagesCache(cacheKey, {
+        conversations: data,
+      });
     } catch (err) {
-      setError(err?.message || "Could not load your messages.");
-    } finally {
-      setLoading(false);
+      setError(err?.message || "Could not refresh conversations.");
     }
-  }, []);
+  }, [cacheKey]);
 
-  const unreadTotal = conversations.filter(
-    (c) => (c.unreadCount || 0) > 0,
-  ).length;
+  const refreshIncoming = useCallback(async () => {
+    try {
+      const data = await getIncomingMessageRequests();
+
+      setIncoming(data);
+
+      updateMessagesCache(cacheKey, {
+        incoming: data,
+      });
+    } catch (err) {
+      setError(err?.message || "Could not refresh incoming requests.");
+    }
+  }, [cacheKey]);
+
+  const refreshOutgoing = useCallback(async () => {
+    try {
+      const data = await getOutgoingMessageRequests();
+
+      setOutgoing(data);
+
+      updateMessagesCache(cacheKey, {
+        outgoing: data,
+      });
+    } catch (err) {
+      setError(err?.message || "Could not refresh outgoing requests.");
+    }
+  }, [cacheKey]);
+
+  // --------------------------------------------------
+  // INITIAL FETCH / BACKGROUND REFRESH
+  // --------------------------------------------------
 
   useEffect(() => {
     if (!localStorage.getItem("token")) {
@@ -110,17 +211,42 @@ const Messages = () => {
       return;
     }
 
-    load();
-  }, [load, navigate]);
+    const hasCachedData = getCachedMessages(cacheKey).loaded;
 
-  const refresh = () => load(true);
+    // First visit: show loading indicator.
+    // Returning visit: keep cached data visible.
+    loadAll(!hasCachedData);
+  }, [cacheKey, loadAll, navigate]);
+
+  // --------------------------------------------------
+  // SOCKET EVENTS
+  // --------------------------------------------------
 
   useDmEvents({
-    "dm:conversation:updated": refresh,
-    "dm:request:new": refresh,
-    "dm:request:accepted": refresh,
-    "dm:request:declined": refresh,
+    "dm:conversation:updated": refreshConversations,
+
+    "dm:request:new": refreshIncoming,
+
+    "dm:request:accepted": () => {
+      refreshConversations();
+      refreshIncoming();
+      refreshOutgoing();
+    },
+
+    "dm:request:declined": refreshOutgoing,
   });
+
+  // --------------------------------------------------
+  // COUNTS
+  // --------------------------------------------------
+
+  const unreadTotal = conversations.filter(
+    (c) => (c.unreadCount || 0) > 0,
+  ).length;
+
+  // --------------------------------------------------
+  // REQUEST ACTIONS
+  // --------------------------------------------------
 
   const respond = async (request, accept) => {
     setBusyId(request.id);
@@ -129,32 +255,47 @@ const Messages = () => {
     try {
       if (accept) {
         const res = await acceptMessageRequest(request.id);
-if (!res.publicId) {
-  throw new Error("Conversation public ID was not returned.");
-}
 
-navigate(`/messages/${res.publicId}`);
+        if (!res.publicId) {
+          throw new Error("Conversation public ID was not returned.");
+        }
+
+        await loadAll(false);
+
+        navigate(`/messages/${res.publicId}`);
         return;
       }
 
       await declineMessageRequest(request.id);
-      await load(true);
+
+      await refreshIncoming();
     } catch (err) {
       setError(err?.message || "Could not update that request.");
-      load(true);
     } finally {
       setBusyId(null);
     }
   };
 
+  // --------------------------------------------------
+  // EMPTY STATE
+  // --------------------------------------------------
+
   const empty = (text) => (
     <Typography
       variant="body2"
-      sx={{ color: "gray", textAlign: "center", py: 4 }}
+      sx={{
+        color: "gray",
+        textAlign: "center",
+        py: 4,
+      }}
     >
       {text}
     </Typography>
   );
+
+  // --------------------------------------------------
+  // RENDER
+  // --------------------------------------------------
 
   return (
     <>
@@ -190,7 +331,10 @@ navigate(`/messages/${res.publicId}`);
           onChange={(_, v) => setTab(v)}
           textColor="inherit"
           variant="fullWidth"
-          sx={{ borderBottom: "1px solid #555", mb: 2 }}
+          sx={{
+            borderBottom: "1px solid #555",
+            mb: 2,
+          }}
         >
           <Tab
             label={
@@ -225,7 +369,11 @@ navigate(`/messages/${res.publicId}`);
             severity="error"
             sx={{ mb: 2 }}
             action={
-              <Button color="inherit" size="small" onClick={() => load()}>
+              <Button
+                color="inherit"
+                size="small"
+                onClick={() => loadAll(false)}
+              >
                 Retry
               </Button>
             }
@@ -249,7 +397,9 @@ navigate(`/messages/${res.publicId}`);
                     const last = c.lastMessage;
 
                     const preview = last
-                      ? `${last.senderId === currentUserId ? "You: " : ""}${last.text}`
+                      ? `${
+                          last.senderId === currentUserId ? "You: " : ""
+                        }${last.text}`
                       : "No messages yet";
 
                     return (
@@ -325,9 +475,13 @@ navigate(`/messages/${res.publicId}`);
                       </ListItemAvatar>
 
                       <ListItemText
-                        primary={`${displayName(r.sender)} (@${r.sender?.username})`}
+                        primary={`${displayName(
+                          r.sender,
+                        )} (@${r.sender?.username})`}
                         secondary={r.initialMessage}
-                        primaryTypographyProps={{ color: "white" }}
+                        primaryTypographyProps={{
+                          color: "white",
+                        }}
                         secondaryTypographyProps={{
                           color: "gray",
                           sx: { wordBreak: "break-word" },
@@ -391,7 +545,9 @@ navigate(`/messages/${res.publicId}`);
                       <ListItemText
                         primary={displayName(r.receiver)}
                         secondary={r.initialMessage}
-                        primaryTypographyProps={{ color: "white" }}
+                        primaryTypographyProps={{
+                          color: "white",
+                        }}
                         secondaryTypographyProps={{
                           color: "gray",
                           noWrap: true,
@@ -435,7 +591,12 @@ navigate(`/messages/${res.publicId}`);
           </IconButton>
         </DialogTitle>
 
-        <DialogContent dividers sx={{ borderColor: "rgba(255,255,255,0.12)" }}>
+        <DialogContent
+          dividers
+          sx={{
+            borderColor: "rgba(255,255,255,0.12)",
+          }}
+        >
           <UserSearch />
         </DialogContent>
       </Dialog>
