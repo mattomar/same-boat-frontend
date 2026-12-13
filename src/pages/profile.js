@@ -320,7 +320,7 @@ useEffect(() => {
 
       const token = localStorage.getItem("token");
 
-      const response = await fetch(`${API_URL}/reports`, {
+      const response = await fetch(`${API_URL}/api/reports`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

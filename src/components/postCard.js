@@ -301,7 +301,7 @@ const PostCard = ({ post, showAllComments }) => {
 
     try {
       await axios.post(
-        `${API_URL}/reports`,
+        `${API_URL}/api/reports`,
         {
           targetType: "post",
           targetId: post.id,
