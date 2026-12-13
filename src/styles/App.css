@@ -1,4 +1,3 @@
-
 html,
 body,
 #root {
@@ -24,6 +23,12 @@ body {
   transform: translate(-50%, -50%) rotate(90deg);
   z-index: 0;
   pointer-events: none;
+}
+
+/* Hide the large play button on iOS */
+.background-video::-webkit-media-controls-start-playback-button {
+  display: none !important;
+  -webkit-appearance: none;
 }
 
 .app-content {
