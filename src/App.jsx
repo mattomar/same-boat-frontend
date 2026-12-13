@@ -37,32 +37,29 @@ const isVideoCallRoom = location.pathname.startsWith("/video-call");
 function App() {
   const videoRef = useRef(null);
 
-  useEffect(() => {
-    const video = videoRef.current;
-    if (!video) return;
+useEffect(() => {
+  const video = videoRef.current;
+  if (!video) return;
 
-    video.muted = true;
+  video.muted = true;
+  video.defaultMuted = true;
 
-    const playVideo = () => {
-      video.play().catch(() => {
-        // Browser may require user interaction before autoplay.
-      });
-    };
+  const attemptPlayback = async () => {
+    try {
+      await video.play();
+    } catch (error) {
+      console.warn("Background autoplay blocked:", error);
+    }
+  };
 
-    playVideo();
+  attemptPlayback();
 
-    const handleVisibilityChange = () => {
-      if (!document.hidden && video.paused) {
-        playVideo();
-      }
-    };
+  video.addEventListener("loadedmetadata", attemptPlayback);
 
-    document.addEventListener("visibilitychange", handleVisibilityChange);
-
-    return () => {
-      document.removeEventListener("visibilitychange", handleVisibilityChange);
-    };
-  }, []);
+  return () => {
+    video.removeEventListener("loadedmetadata", attemptPlayback);
+  };
+}, []);
 
   return (
     <Provider store={store}>
@@ -73,9 +70,11 @@ function App() {
             className="background-video"
             autoPlay
             muted
-            loop
             playsInline
+            loop
             preload="auto"
+            controls={false}
+            disablePictureInPicture
           >
             <source src={backgroundVideo} type="video/mp4" />
           </video>
