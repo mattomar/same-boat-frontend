@@ -37,8 +37,6 @@ function AppRoutes() {
 function App() {
   const videoRef = useRef(null);
   const [playing, setPlaying] = useState(false);
-  const [blocked, setBlocked] = useState(false);
-  const [imageFailed, setImageFailed] = useState(false);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -49,7 +47,6 @@ function App() {
       if (document.hidden || !video.paused) return;
       video.play().catch((error) => {
         console.warn("Background video:", error.name, error.message);
-        if (error.name === "NotAllowedError") setBlocked(true);
       });
     };
 
@@ -69,16 +66,6 @@ function App() {
     <Provider store={store}>
       <ThemeProvider theme={theme}>
         <Router>
-          {/* Animated fallback, only while autoplay is blocked */}
-          {blocked && !playing && !imageFailed && (
-            <img
-              className="background-video"
-              src={backgroundVideo}
-              alt=""
-              onError={() => setImageFailed(true)}
-            />
-          )}
-
           <video
             ref={videoRef}
             className="background-video"
