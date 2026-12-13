@@ -15,7 +15,6 @@ import { useDispatch } from "react-redux";
 import {
   createPost,
   fetchPostsByCategory,
-  fetchProfilePosts,
 } from "../store/postSlice";
 import { PhotoCamera, Gif, YouTube, Add, Close } from "@mui/icons-material";
 import GiphyPicker from "../components/giphyPicker";
@@ -77,16 +76,14 @@ const CreatePostForm = ({ categories, userId }) => {
     }
 
     try {
-      const result = await dispatch(createPost(formData)).unwrap();
+const result = await dispatch(
+  createPost({
+    formData,
+    userId,
+  }),
+).unwrap();
 
-if (userId) {
-  await dispatch(
-    fetchProfilePosts({
-      userId,
-      force: true,
-    }),
-  ).unwrap();
-} else {
+if (!userId) {
   await dispatch(fetchPostsByCategory(finalForm.categoryId)).unwrap();
 }
 
@@ -302,11 +299,13 @@ const handleYoutubeUrlSubmit = () => {
               },
             }}
           >
-            {categories.map((cat) => (
-              <MenuItem key={cat.id} value={cat.id}>
-                {cat.name}
-              </MenuItem>
-            ))}
+            {categories
+              .filter((cat) => cat.name !== "All")
+              .map((cat) => (
+                <MenuItem key={cat.id} value={cat.id}>
+                  {cat.name}
+                </MenuItem>
+              ))}
           </TextField>
 
           {/* Media Buttons */}

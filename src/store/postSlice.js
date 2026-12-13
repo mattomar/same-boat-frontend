@@ -135,7 +135,7 @@ export const fetchPostById = createAsyncThunk(
 // Create a post
 export const createPost = createAsyncThunk(
   "posts/createPost",
-  async (formData, { rejectWithValue }) => {
+  async ({ formData }, { rejectWithValue }) => {
     try {
       const data = await createPostApi(formData);
       return data;
@@ -327,6 +327,32 @@ const postSlice = createSlice({
       .addCase(fetchPostById.rejected, (state, action) => {
         state.postLoading = false;
         state.postError = action.payload || action.error.message;
+      })
+      // Create post
+      .addCase(createPost.fulfilled, (state, action) => {
+        const userId = action.meta.arg.userId;
+
+        if (!userId) return;
+
+        const key = String(userId);
+
+        // Use the post returned by the backend
+        const newPost = action.payload?.post || action.payload;
+
+        if (!newPost?.id) return;
+
+        const existingPosts = state.userPostsById[key] || [];
+
+        // Add new post at the beginning without duplicates
+        state.userPostsById[key] = [
+          newPost,
+          ...existingPosts.filter(
+            (post) => String(post.id) !== String(newPost.id),
+          ),
+        ];
+
+        state.userPostsStatus[key] = "succeeded";
+        state.userPostsError[key] = null;
       })
 
       // Delete post
