@@ -185,6 +185,7 @@ const Messages = () => {
     },
 
     "dm:request:declined": refreshOutgoing,
+    "dm:conversation:updated": refreshConversations,
   });
 
   // --------------------------------------------------
@@ -348,13 +349,13 @@ const Messages = () => {
               ) : (
                 <List disablePadding>
                   {conversations.map((c) => {
-                    const last = c.lastMessage;
+const last = c.lastMessage;
 
-                    const preview = last
-                      ? `${
-                          last.senderId === currentUserId ? "You: " : ""
-                        }${last.text}`
-                      : "No messages yet";
+const preview = !last
+  ? "No messages yet"
+  : last.deletedAt
+    ? `${last.senderId === currentUserId ? "You: " : ""}This message was deleted.`
+    : `${last.senderId === currentUserId ? "You: " : ""}${last.text || ""}`;
 
                     return (
                       <ListItemButton
