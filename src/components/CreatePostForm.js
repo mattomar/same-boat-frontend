@@ -13,8 +13,7 @@ import {
 } from "@mui/material";
 import { useDispatch } from "react-redux";
 import {
-  createPost,
-  fetchPostsByCategory,
+  createPost
 } from "../store/postSlice";
 import { PhotoCamera, Gif, YouTube, Add, Close } from "@mui/icons-material";
 import GiphyPicker from "../components/giphyPicker";
@@ -80,14 +79,11 @@ const result = await dispatch(
   createPost({
     formData,
     userId,
+    categoryId: finalForm.categoryId,
   }),
 ).unwrap();
 
-if (!userId) {
-  await dispatch(fetchPostsByCategory(finalForm.categoryId)).unwrap();
-}
-
-      console.log("✅ Post created:", result);
+console.log("✅ Post created:", result);
 
       setForm({
         content: "",

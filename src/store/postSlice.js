@@ -330,29 +330,45 @@ const postSlice = createSlice({
       })
       // Create post
       .addCase(createPost.fulfilled, (state, action) => {
-        const userId = action.meta.arg.userId;
-
-        if (!userId) return;
-
-        const key = String(userId);
-
-        // Use the post returned by the backend
-        const newPost = action.payload?.post || action.payload;
+        const { userId, categoryId } = action.meta.arg;
+        const newPost = action.payload;
 
         if (!newPost?.id) return;
 
-        const existingPosts = state.userPostsById[key] || [];
+        const postId = String(newPost.id);
+        const categoryKey = String(categoryId);
 
-        // Add new post at the beginning without duplicates
-        state.userPostsById[key] = [
-          newPost,
-          ...existingPosts.filter(
-            (post) => String(post.id) !== String(newPost.id),
-          ),
-        ];
+        // All posts feed
+        if (Array.isArray(state.feedCache.all)) {
+          state.feedCache.all = [
+            newPost,
+            ...state.feedCache.all.filter((post) => String(post.id) !== postId),
+          ];
+        }
 
-        state.userPostsStatus[key] = "succeeded";
-        state.userPostsError[key] = null;
+        // Matching category feed
+        if (Array.isArray(state.feedCache[categoryKey])) {
+          state.feedCache[categoryKey] = [
+            newPost,
+            ...state.feedCache[categoryKey].filter(
+              (post) => String(post.id) !== postId,
+            ),
+          ];
+        }
+
+        // User profile posts
+        if (userId) {
+          const userKey = String(userId);
+          const existingPosts = state.userPostsById[userKey] || [];
+
+          state.userPostsById[userKey] = [
+            newPost,
+            ...existingPosts.filter((post) => String(post.id) !== postId),
+          ];
+
+          state.userPostsStatus[userKey] = "succeeded";
+          state.userPostsError[userKey] = null;
+        }
       })
 
       // Delete post
