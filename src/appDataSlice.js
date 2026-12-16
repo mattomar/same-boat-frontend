@@ -164,18 +164,18 @@ const appDataSlice = createSlice({
 
       if (!conversation) return;
 
-    conversation.lastMessage = lastMessage;
+      conversation.lastMessage = lastMessage;
 
-conversation.lastMessage = lastMessage;
+      conversation.lastMessage = lastMessage;
 
-if (lastMessage.createdAt) {
-  conversation.updatedAt = lastMessage.createdAt;
-}
+      if (lastMessage.createdAt) {
+        conversation.updatedAt = lastMessage.createdAt;
+      }
 
-// Only increment unread count for messages sent by someone else.
-if (String(lastMessage.senderId) !== String(currentUserId)) {
-  conversation.unreadCount = (conversation.unreadCount || 0) + 1;
-}
+      // Only increment unread count for messages sent by someone else.
+      if (String(lastMessage.senderId) !== String(currentUserId)) {
+        conversation.unreadCount = (conversation.unreadCount || 0) + 1;
+      }
 
       // Move the conversation with the newest message to the top.
       state.conversations.sort(
@@ -302,7 +302,7 @@ export const {
   setFriends,
   resetAppData,
   setConversationRead,
-  updateConversationFromMessage
+  updateConversationFromMessage,
 } = appDataSlice.actions;
 
 export default appDataSlice.reducer;

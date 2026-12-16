@@ -7,7 +7,7 @@ import {
   CircularProgress,
   Avatar,
   Button,
-  Divider,
+  Divider
 } from "@mui/material";
 import { useNavigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
@@ -27,6 +27,7 @@ import {
   CheckCircleOutline,
   CancelOutlined,
   NotificationsNone,
+  Favorite
 } from "@mui/icons-material";
 
 const ACCENT = "#4fbc90";
@@ -62,6 +63,12 @@ const typeStyle = {
     title: "Appeal Rejected",
     bg: "rgba(239, 83, 80, 0.18)",
     color: "#ef5350",
+  },
+  like: {
+    icon: <Favorite />,
+    title: "Post Liked",
+    bg: "rgba(229, 57, 85, 0.18)",
+    color: "#e53955",
   },
 };
 
@@ -353,6 +360,7 @@ const Notifications = () => {
                         cursor: [
                           "mention",
                           "comment",
+                          "like",
                           "friend_request",
                           "friend_accepted",
                           "friend_declined",
@@ -365,7 +373,9 @@ const Notifications = () => {
                         },
                       }}
                       onClick={() => {
-                        if (
+                        if (n.type === "like" && n.postId) {
+                          navigate(`/post/${n.postId}`);
+                        } else if (
                           ["mention", "comment"].includes(n.type) &&
                           n.postId
                         ) {

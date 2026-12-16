@@ -2,8 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { fetchUserProfile } from "../store/userSlice";
 import { fetchComments, deleteComment } from "../store/commentSlice";
-import { deletePost } from "../store/postSlice";
-
+import { deletePost, setPostLike } from "../store/postSlice";
 import {
   Paper,
   Typography,
@@ -27,6 +26,8 @@ import {
   Snackbar,
   CircularProgress,
 } from "@mui/material";
+import FavoriteIcon from "@mui/icons-material/Favorite";
+import FavoriteBorderIcon from "@mui/icons-material/FavoriteBorder";
 
 import MoreVertIcon from "@mui/icons-material/MoreVert";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
@@ -196,6 +197,32 @@ const PostCard = ({ post, showAllComments }) => {
   const comments = useSelector(
     (state) => state.comments.commentsByPost[post.id],
   );
+
+  const currentPost = useSelector((state) => {
+    const postId = String(post.id);
+
+    const findPost = (posts) =>
+      posts?.find((item) => String(item.id) === postId);
+
+    // Prefer the currently displayed posts, then cached feeds and profiles.
+    return (
+      findPost(state.posts.posts) ||
+      Object.values(state.posts.feedCache)
+        .map((feed) => findPost(feed))
+        .find(Boolean) ||
+      Object.values(state.posts.userPostsById)
+        .map((posts) => findPost(posts))
+        .find(Boolean) ||
+      post
+    );
+  });
+
+  const isLiked = Boolean(currentPost.isLiked);
+  const likesCount = currentPost.likesCount || 0;
+
+  const isLikeLoading =
+    useSelector((state) => state.posts.likeStatus[String(post.id)]) ===
+    "loading";
 
   const totalComments = useMemo(
     () => flattenComments(comments).length,
@@ -380,6 +407,31 @@ await dispatch(
       );
     } finally {
       setDeleting(false);
+    }
+  };
+
+  const handleToggleLike = async () => {
+    if (!token) {
+      navigate("/login");
+      return;
+    }
+
+    if (isLikeLoading) return;
+
+    try {
+      await dispatch(
+        setPostLike({
+          postId: post.id,
+          isLiked,
+        }),
+      ).unwrap();
+    } catch (error) {
+      showToast(
+        typeof error === "string"
+          ? error
+          : "Could not update your like. Please try again.",
+        "error",
+      );
     }
   };
 
@@ -615,7 +667,50 @@ await dispatch(
         </Box>
       )}
 
+      {/* Like action */}
+      <Box
+        sx={{
+          display: "flex",
+          alignItems: "center",
+          gap: 0.5,
+          mb: 1.5,
+        }}
+      >
+        <IconButton
+          onClick={handleToggleLike}
+          disabled={isLikeLoading}
+          aria-label={isLiked ? "Unlike post" : "Like post"}
+          sx={{
+            color: isLiked ? "#e53955" : "#777777",
+            "&:hover": {
+              backgroundColor: "rgba(229,57,85,0.08)",
+            },
+          }}
+        >
+          {isLikeLoading ? (
+            <CircularProgress size={22} color="inherit" />
+          ) : isLiked ? (
+            <FavoriteIcon />
+          ) : (
+            <FavoriteBorderIcon />
+          )}
+        </IconButton>
+
+        <Typography
+          variant="body2"
+          sx={{
+            color: "#666666",
+            fontWeight: 600,
+            fontSize: "0.9rem",
+          }}
+        >
+          {likesCount} {likesCount === 1 ? "like" : "likes"}
+        </Typography>
+      </Box>
+
       <Divider sx={{ borderColor: "#eeeeee", my: 2 }} />
+
+      {/* Comments */}
 
       {/* Comments */}
       <Box

@@ -132,6 +132,25 @@ export const fetchPostById = createAsyncThunk(
   },
 );
 
+
+export const setPostLike = createAsyncThunk(
+  "posts/setPostLike",
+  async ({ postId, isLiked }, { rejectWithValue }) => {
+    try {
+      const response = isLiked
+        ? await axios.delete(`${API_URL}/posts/${postId}/like`, authConfig())
+        : await axios.post(`${API_URL}/posts/${postId}/like`, {}, authConfig());
+
+      return response.data;
+    } catch (err) {
+      return rejectWithValue(
+        err.response?.data?.message || "Failed to update post like",
+      );
+    }
+  },
+);
+
+
 // Create a post
 export const createPost = createAsyncThunk(
   "posts/createPost",
@@ -167,6 +186,31 @@ export const deletePost = createAsyncThunk(
   },
 );
 
+
+const updatePostLikeInArray = (posts, postId, liked, likesCount) => {
+  if (!Array.isArray(posts)) return;
+
+  const post = posts.find((item) => String(item.id) === String(postId));
+
+  if (post) {
+    post.isLiked = liked;
+    post.likesCount = likesCount;
+  }
+};
+
+const updatePostLikeEverywhere = (state, postId, liked, likesCount) => {
+  updatePostLikeInArray(state.posts, postId, liked, likesCount);
+
+  Object.values(state.feedCache).forEach((feed) => {
+    updatePostLikeInArray(feed, postId, liked, likesCount);
+  });
+
+  Object.values(state.userPostsById).forEach((posts) => {
+    updatePostLikeInArray(posts, postId, liked, likesCount);
+  });
+};
+
+
 const postSlice = createSlice({
   name: "posts",
 
@@ -186,6 +230,8 @@ const postSlice = createSlice({
     userPostsById: {},
     userPostsStatus: {},
     userPostsError: {},
+
+    likeStatus: {},
   },
 
   reducers: {},
@@ -395,8 +441,36 @@ const postSlice = createSlice({
       })
       .addCase(deletePost.rejected, (state, action) => {
         state.error = action.payload || action.error.message;
+      })
+      
+      
+      // Like / Unlike post
+      .addCase(setPostLike.pending, (state, action) => {
+        const postId = String(action.meta.arg.postId);
+        state.likeStatus[postId] = "loading";
+      })
+      .addCase(setPostLike.fulfilled, (state, action) => {
+        const { postId, liked, likesCount } = action.payload;
+        const key = String(postId);
+
+        state.likeStatus[key] = "succeeded";
+
+        updatePostLikeEverywhere(
+          state,
+          postId,
+          liked,
+          likesCount,
+        );
+      })
+      .addCase(setPostLike.rejected, (state, action) => {
+        const postId = String(action.meta.arg.postId);
+
+        state.likeStatus[String(postId)] = "failed";
       });
+
   },
+  
 });
+
 
 export default postSlice.reducer;

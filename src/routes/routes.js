@@ -89,6 +89,14 @@ const routes = [
     ),
   },
   {
+    path: "/post/:postId",
+    element: (
+      <ProtectedRoute>
+        <PostWithAllComments />
+      </ProtectedRoute>
+    ),
+  },
+  {
     path: "/notifications",
     element: (
       <ProtectedRoute>
