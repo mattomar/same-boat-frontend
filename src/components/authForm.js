@@ -9,7 +9,7 @@ import {
 } from "@mui/material";
 import { useNavigate } from "react-router-dom";
 
-const AuthForm = ({ type, onSubmit, disabled, error }) => {
+const AuthForm = ({ type, onSubmit, onDemoLogin, disabled, error }) => {
   const navigate = useNavigate();
 
   const [firstName, setFirstName] = useState("");
@@ -47,6 +47,15 @@ const AuthForm = ({ type, onSubmit, disabled, error }) => {
 
       onSubmit(e, jsonData);
     }
+  };
+
+  const handleDemoLogin = () => {
+    if (!onDemoLogin) return;
+
+    const credentials = onDemoLogin();
+
+    setEmail(credentials.email);
+    setPassword(credentials.password);
   };
 
   return (
@@ -131,6 +140,7 @@ const AuthForm = ({ type, onSubmit, disabled, error }) => {
                   onChange={(e) => setAvatarFile(e.target.files?.[0] || null)}
                 />
               </Button>
+              
             </Box>
           </>
         )}
@@ -166,6 +176,24 @@ const AuthForm = ({ type, onSubmit, disabled, error }) => {
           <Alert severity="error" sx={{ mt: 1 }}>
             {error}
           </Alert>
+        )}
+
+        {type === "login" && onDemoLogin && (
+          <>
+            <Button
+              variant="outlined"
+              color="secondary"
+              onClick={handleDemoLogin}
+              disabled={disabled}
+              fullWidth
+            >
+              Try Demo Account
+            </Button>
+
+            <Typography variant="body2" align="center" color="text.secondary">
+              Explore Same-Boat using our demo account.
+            </Typography>
+          </>
         )}
 
         <Button

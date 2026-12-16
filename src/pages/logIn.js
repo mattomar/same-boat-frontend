@@ -44,6 +44,13 @@ localStorage.setItem("username", data.user.username);
       setLoading(false);
     }
   };
+  const handleDemoLogin = () => {
+    // These must match the account you create in your database.
+    return {
+      email: "demo@sameboat.app",
+      password: "12345678",
+    };
+  };
 
   return (
     <Container maxWidth="sm">
@@ -55,6 +62,7 @@ localStorage.setItem("username", data.user.username);
         <AuthForm
           type="login"
           onSubmit={handleLogin}
+          onDemoLogin={handleDemoLogin}
           disabled={loading}
           error={error}
         />

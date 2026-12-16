@@ -13,12 +13,17 @@ const Signup = () => {
     setError("");
 
     try {
-await signUp({
-  ...formData,
-  email: formData.email.trim().toLowerCase(),
-});      navigate("/login");
+await signUp(formData);
+navigate("/login");
+      navigate("/login");
     } catch (err) {
-      setError(err.response?.data?.message || "Signup failed");
+      console.error("SIGNUP COMPONENT ERROR:", err);
+
+      setError(
+        err?.message ||
+          err?.response?.data?.message ||
+          (typeof err === "string" ? err : "Signup failed"),
+      );
     }
   };
 
