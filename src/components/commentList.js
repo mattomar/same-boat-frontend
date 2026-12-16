@@ -298,43 +298,48 @@ const CommentList = ({ comments = [], postId, postOwnerId, onDeleteComment }) =>
     setReplyError("");
   };
 
-  // Submit a reply.
-  const handleSubmitReply = async (parentCommentId) => {
-    const content = replyContent.trim();
 
-    if (!content || submittingReply) return;
+const handleSubmitReply = async (parentCommentId) => {
+  const content = replyContent.trim();
 
-    if (!postId) {
-      setReplyError("Post ID is missing.");
-      return;
-    }
+  if (!content || submittingReply) return;
 
-    try {
-      setSubmittingReply(true);
-      setReplyError("");
+  if (!postId) {
+    setReplyError("Post ID is missing.");
+    return;
+  }
 
-      await dispatch(
-        postComment({
-          postId,
-          content,
-          parentId: parentCommentId,
-        }),
-      ).unwrap();
+  try {
+    setSubmittingReply(true);
+    setReplyError("");
 
-      await dispatch(fetchComments(postId)).unwrap();
+    await dispatch(
+      postComment({
+        postId,
+        content,
+        parentId: parentCommentId,
+      }),
+    ).unwrap();
 
-      setReplyingTo(null);
-      setReplyContent("");
-    } catch (error) {
-      setReplyError(
-        typeof error === "string"
-          ? error
-          : "Could not post reply. Please try again.",
-      );
-    } finally {
-      setSubmittingReply(false);
-    }
-  };
+    setReplyingTo(null);
+    setReplyContent("");
+
+    // Refresh separately so a refresh failure isn't reported
+    // as a failed reply submission.
+    dispatch(fetchComments(postId));
+  } catch (error) {
+    console.error("Failed to post reply:", error);
+
+    setReplyError(
+      typeof error === "string"
+        ? error
+        : error?.message || "Could not post reply. Please try again.",
+    );
+  } finally {
+    setSubmittingReply(false);
+  }
+};
+
 
   // Render clickable username mentions.
   // Render @mentions as clickable usernames.
